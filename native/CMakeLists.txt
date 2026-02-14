@@ -10,11 +10,18 @@ find_package(glfw3 REQUIRED)
 find_package(glm REQUIRED)
 
 add_library(renderer SHARED
-    renderer.cpp
+    renderer/renderer.cpp
+    renderer/vulkan_init.cpp
+    renderer/vulkan_util.cpp
+    scene/mesh.cpp
+    scene/entity.cpp
+    scene/material.cpp
+    ui/ui.cpp
     bridge.cpp
 )
 
 target_include_directories(renderer PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/vendor
 )
 

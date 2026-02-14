@@ -8,7 +8,7 @@
 - `extern "C"` functions that delegate to `g_renderer` methods
 - Try/catch wrappers for functions that may throw
 
-C# calls these functions via `[DllImport("renderer")]` in `NativeBridge.cs`.
+C# calls these functions via `[DllImport("renderer")]` in `managed/rendering/NativeBridge.cs`.
 
 ## Bridge Functions by Category
 
@@ -119,7 +119,7 @@ The C# side provides both raw `[DllImport]` declarations and convenience wrapper
 **Adding a new bridge function** (3-file checklist):
 
 1. **`native/renderer.h`** — Declare the method on `VulkanRenderer` (public section)
-2. **`native/renderer.cpp`** — Implement the method
+2. **`native/renderer/`**, **`native/scene/`**, or **`native/ui/`** — Implement the method in the appropriate `.cpp` file
 3. **`native/bridge.cpp`** — Add `extern "C"` wrapper calling `g_renderer.method()`. Use try/catch if it can throw.
-4. **`managed/NativeBridge.cs`** — Add `[DllImport(LIB)]` declaration + optional convenience wrapper
+4. **`managed/rendering/NativeBridge.cs`** — Add `[DllImport(LIB)]` declaration + optional convenience wrapper
    :::

@@ -93,7 +93,7 @@ Only the first material with a base color texture is loaded. If no texture is fo
 :::tip Where to Edit
 **Adding PBR maps** (normal, metallic-roughness, etc.): Add additional `VkImage`/`VkImageView` fields to `MaterialData`. Expand the descriptor set layout to include new `COMBINED_IMAGE_SAMPLER` bindings (binding 1, 2, etc.). Load additional textures in `loadMesh()` and update `shader.frag` to sample them.
 
-**Changing sampler settings**: Modify `createTextureSampler()` in `renderer.cpp`. For example, enable anisotropy with `anisotropyEnable = VK_TRUE` and set `maxAnisotropy` (query device limits first).
+**Changing sampler settings**: Modify `createTextureSampler()` in `scene/material.cpp`. For example, enable anisotropy with `anisotropyEnable = VK_TRUE` and set `maxAnisotropy` (query device limits first).
 
 **Adding material properties**: Add fields to `MaterialData` (e.g., roughness, metallic values). To make them available in the shader, either expand the material descriptor set with a UBO or use push constants.
 :::

@@ -4,7 +4,7 @@ This tutorial walks you through setting up a scene with a 3D model, camera contr
 
 ## How It Works
 
-The engine handles the main loop and renderer initialization in `managed/Viewer.cs`. Your game code lives in `game_logic/Game.cs`, where the engine calls `Game.Setup(world)` to let you set up your scene and register systems.
+The engine handles the main loop and renderer initialization in `managed/runtime/Viewer.cs`. Your game code lives in `game_logic/Game.cs`, where the engine calls `Game.Setup(world)` to let you set up your scene and register systems.
 
 ## 1. Open Game.cs
 

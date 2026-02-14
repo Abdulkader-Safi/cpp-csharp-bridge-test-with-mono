@@ -1,6 +1,6 @@
 # NativeBridge Reference
 
-`NativeBridge` (`managed/NativeBridge.cs`) provides all P/Invoke bindings to the C++ Vulkan renderer.
+`NativeBridge` (`managed/rendering/NativeBridge.cs`) provides all P/Invoke bindings to the C++ Vulkan renderer.
 
 ## Renderer Lifecycle
 

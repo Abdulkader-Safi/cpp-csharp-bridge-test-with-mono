@@ -23,6 +23,7 @@ namespace ECS
         {
             watcher_ = new FileSystemWatcher(GameLogicDir, "*.cs");
             watcher_.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size;
+            watcher_.IncludeSubdirectories = true;
             watcher_.Changed += OnFileChanged;
             watcher_.Created += OnFileChanged;
             watcher_.EnableRaisingEvents = true;
@@ -53,7 +54,7 @@ namespace ECS
             string engineDll = Path.Combine(BuildDir, "Engine.dll");
 
             // Auto-discover all .cs files in game_logic/
-            string[] sources = Directory.GetFiles(GameLogicDir, "*.cs");
+            string[] sources = Directory.GetFiles(GameLogicDir, "*.cs", SearchOption.AllDirectories);
             string sourceList = string.Join(" ", sources);
 
             Console.ForegroundColor = ConsoleColor.Yellow;

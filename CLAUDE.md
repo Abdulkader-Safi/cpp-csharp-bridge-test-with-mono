@@ -28,25 +28,36 @@ C# Engine (managed/)              C++ Renderer (native/)        Physics (native/
 
 Two-folder structure separates engine from game code:
 
-- **`managed/`** — Engine (user doesn't edit): Viewer.cs, World.cs, Components.cs, NativeBridge.cs, PhysicsBridge.cs, PhysicsWorld.cs, FreeCameraState.cs, HotReload.cs
-- **`game_logic/`** — Game code (user edits): Game.cs, Systems.cs, GameConstants.cs
+- **`managed/`** — Engine (user doesn't edit), organized into subdirectories:
+  - `core/` — World.cs, Components.cs, FreeCameraState.cs
+  - `rendering/` — NativeBridge.cs
+  - `physics/` — PhysicsBridge.cs, PhysicsWorld.cs
+  - `runtime/` — Viewer.cs, HotReload.cs
+- **`game_logic/`** — Game code (user edits): Game.cs, GameConstants.cs
+  - `systems/` — One file per system (partial class pattern): InputMovementSystem.cs, TimerSystem.cs, PhysicsSystem.cs, CameraSystems.cs, LightSyncSystem.cs, HierarchyTransformSystem.cs, DebugSystems.cs, RenderSyncSystem.cs
+- **`native/`** — C++ renderer, organized into subdirectories:
+  - `renderer.h` — Shared VulkanRenderer class declaration
+  - `bridge.cpp` — `extern "C"` wrappers for P/Invoke
+  - `renderer/` — Core Vulkan: renderer.cpp (init, cleanup, renderFrame, camera, input, time, lighting), vulkan_init.cpp (instance, device, swapchain, pipelines), vulkan_util.cpp (buffers, images, shader modules)
+  - `scene/` — Scene objects: mesh.cpp (glTF loading, procedural primitives), entity.cpp (entity pool, debug entities), material.cpp (textures, samplers)
+  - `ui/` — UI overlay: ui.cpp (pipeline, font atlas, text rendering)
 
 **Adding a new renderer function** requires changes in three places:
 
-1. `native/renderer.h` + `renderer.cpp` — implementation
+1. `native/renderer.h` + appropriate `.cpp` file in `renderer/`, `scene/`, or `ui/` — implementation
 2. `native/bridge.cpp` — `extern "C"` wrapper
-3. `managed/NativeBridge.cs` — `[DllImport("renderer")]` declaration
+3. `managed/rendering/NativeBridge.cs` — `[DllImport("renderer")]` declaration
 
-**Adding a new C# game file:** add to `game_logic/` and `GAMELOGIC_CS_FILES` in the Makefile. Auto-included in hot reload.
+**Adding a new C# game file:** add to `game_logic/` (or `game_logic/systems/`) and `GAMELOGIC_CS_FILES` in the Makefile. Auto-included in hot reload via recursive file discovery.
 
-**Adding a new engine C# file:** add to `managed/` and both `MANAGED_CS` and `ENGINE_CS` in the Makefile.
+**Adding a new engine C# file:** add to the appropriate `managed/` subdirectory and both `MANAGED_CS` and `ENGINE_CS` in the Makefile.
 
 **Adding a new GLSL shader:** add compilation rules and SPV targets in the Makefile, then add to the `shaders:` dependency list.
 
 ## ECS Pattern
 
-- **Components** are plain C# classes (data only, no behavior, must be reference types) in `managed/Components.cs`
-- **Systems** are `static void Name(World world)` methods that query and mutate, in `game_logic/Systems.cs`
+- **Components** are plain C# classes (data only, no behavior, must be reference types) in `managed/core/Components.cs`
+- **Systems** are `static void Name(World world)` methods in `game_logic/systems/` (one file per system, using `partial class Systems`)
 - **System order matters:** register input systems first, `RenderSyncSystem` always last
 - `world.Query(typeof(A), typeof(B))` returns entities with ALL specified components
 - Despawning cascade-deletes children (via `Hierarchy` component) and cleans up renderer + physics resources
@@ -61,10 +72,10 @@ InputMovement → Timer → Physics → FreeCamera → CameraFollow → LightSyn
 
 Physics uses [joltc](https://github.com/amerkoleci/joltc) (C API for Jolt Physics) as a git submodule at `native/joltc/`. The integration follows the same P/Invoke pattern as the renderer.
 
-- **`PhysicsBridge.cs`** — `[DllImport("joltc")]` declarations, blittable structs (`JPH_Vec3`, `JPH_RVec3`, `JPH_Quat`), enums (`JPH_MotionType`)
-- **`PhysicsWorld.cs`** — Engine-layer singleton managing Jolt lifecycle, body tracking (`Dictionary<int, uint>` entityId→bodyId), fixed timestep (1/60s, max 4 steps/frame)
-- **`PhysicsSystem`** (in `game_logic/Systems.cs`) — Three-phase: create bodies → step simulation → sync transforms back to ECS
-- **`Rigidbody`** + **`Collider`** components (in `managed/Components.cs`) — Separate dynamics properties from shape definition
+- **`managed/physics/PhysicsBridge.cs`** — `[DllImport("joltc")]` declarations, blittable structs (`JPH_Vec3`, `JPH_RVec3`, `JPH_Quat`), enums (`JPH_MotionType`)
+- **`managed/physics/PhysicsWorld.cs`** — Engine-layer singleton managing Jolt lifecycle, body tracking (`Dictionary<int, uint>` entityId→bodyId), fixed timestep (1/60s, max 4 steps/frame)
+- **`game_logic/systems/PhysicsSystem.cs`** — Three-phase: create bodies → step simulation → sync transforms back to ECS
+- **`Rigidbody`** + **`Collider`** components (in `managed/core/Components.cs`) — Separate dynamics properties from shape definition
 
 Key details:
 
@@ -76,20 +87,18 @@ Key details:
 
 ## Vulkan Pipelines
 
-The renderer runs three graphics pipelines within the same render pass:
+The renderer runs three graphics pipelines within a single render pass (in draw order):
 
-1. **3D Scene Pipeline** — depth testing, back-face culling, Blinn-Phong shading. `Vertex` (pos/normal/color/uv), UBOs for view/proj + lights, push constants for per-entity model matrix. Shaders: `shader.vert`, `shader.frag`.
-
-2. **Debug Wireframe Pipeline** — `VK_POLYGON_MODE_LINE`, no culling, no depth write, `LESS_OR_EQUAL` depth test. Reuses 3D pipeline shaders, layout, and vertex/index buffers. Renders debug entities (collider shapes) only when debug overlay is enabled. Requires `fillModeNonSolid` device feature.
-
-3. **UI Overlay Pipeline** — no depth test, alpha blending, no culling. `UIVertex` (pos/uv/color), font atlas sampler, push constant `vec2 screenSize`. Shaders: `ui.vert`, `ui.frag`. Renders after 3D scene and debug wireframes.
+1. **3D Scene Pipeline** — Blinn-Phong shading, depth test, back-face culling. Shaders: `shader.vert`, `shader.frag`.
+2. **Debug Wireframe Pipeline** — `VK_POLYGON_MODE_LINE`, only draws when debug overlay is enabled. Reuses 3D shaders/layout. Requires `fillModeNonSolid` device feature.
+3. **UI Overlay Pipeline** — No depth test, alpha blending. Font atlas sampler. Shaders: `ui.vert`, `ui.frag`.
 
 ## Hot Reload (Dev Mode)
 
 `make dev` splits C# into three assemblies:
 
 - **Engine.dll** (stable) — World, Components, NativeBridge, PhysicsBridge, PhysicsWorld, FreeCameraState
-- **GameLogic.dll** (hot-reloadable) — all `game_logic/*.cs` files
+- **GameLogic.dll** (hot-reloadable) — all `game_logic/**/*.cs` files
 - **ViewerDev.exe** — Viewer + HotReload, compiled with `-define:HOT_RELOAD`
 
 On save, `FileSystemWatcher` recompiles `GameLogic.dll`, calls `world.Reset()` (which removes all physics bodies, despawns entities, clears lights), then re-invokes `Game.Setup(world)` from the new assembly.
@@ -103,20 +112,20 @@ The project compiles with `mcs` (Mono), not `dotnet build`. Key limitations:
 - **No C# 7 ValueTuple named fields.** Named field access (`.name`) fails with "inaccessible due to protection level". Use plain classes instead.
 - **`ECS.Timer` shadows `System.Threading.Timer`.** Always fully qualify as `System.Threading.Timer` inside the `ECS` namespace.
 
-## Documentation Sites
+## Documentation Site
 
-Two Rspress 2.x sites:
+Single Rspress 2.x site (user-facing docs + technical renderer docs):
 
 ```bash
-cd docs && bun install && bun run dev              # User-facing docs
-cd technical_docs && bun install && bun run dev    # Renderer internals docs
+cd docs && bun install && bun run dev    # Dev server
+cd docs && bun run build                 # Build + verify no broken links
 ```
 
 ## Key Constraints
 
 - MoltenVK ICD path: `/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json` (not under `/share/`)
 - MoltenVK requires `VK_KHR_portability_enumeration` + `VK_KHR_portability_subset` extensions
-- `cgltf.h`, `stb_truetype.h`, `stb_image.h` each need `#define *_IMPLEMENTATION` in exactly one `.cpp` file
+- `cgltf.h` `#define` in `scene/mesh.cpp`, `stb_image.h` in `scene/material.cpp`, `stb_truetype.h` in `ui/ui.cpp` — each `*_IMPLEMENTATION` in exactly one `.cpp` file
 - Fragment shader max 8 dynamic lights (`MAX_LIGHTS` in shader and C++)
 - Font atlas requires `assets/fonts/RobotoMono-Regular.ttf` — falls back to 1x1 white placeholder if missing
 - GLFW/Vulkan tests fail in headless/subprocess contexts (no window server) — expected on macOS

@@ -86,7 +86,7 @@ All primitives return a mesh ID and use `addMesh()` internally.
 - Shared indexing across all sections for seamless normals
 
 :::tip Where to Edit
-**Adding a new primitive shape**: Create a new `createXxxMesh()` method in `renderer.h` and `renderer.cpp`. Generate vertices with positions, normals, colors, and UVs. Call `addMesh(verts, inds)` and return the result. Add the bridge function in `bridge.cpp` and `NativeBridge.cs`.
+**Adding a new primitive shape**: Create a new `createXxxMesh()` method in `renderer.h` and `scene/mesh.cpp`. Generate vertices with positions, normals, colors, and UVs. Call `addMesh(verts, inds)` and return the result. Add the bridge function in `bridge.cpp` and `managed/rendering/NativeBridge.cs`.
 
-**Changing mesh loading behavior**: Modify `loadMesh()` in `renderer.cpp`. The auto-center/scale logic is at the end — remove or adjust the `2.0 / extent` scaling factor if you want original-size meshes.
+**Changing mesh loading behavior**: Modify `loadMesh()` in `scene/mesh.cpp`. The auto-center/scale logic is at the end — remove or adjust the `2.0 / extent` scaling factor if you want original-size meshes.
 :::

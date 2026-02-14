@@ -12,10 +12,18 @@ EXE = $(BUILD_DIR)/Program.exe
 # Viewer config
 VIEWER_DYLIB = $(BUILD_DIR)/librenderer.dylib
 VIEWER_EXE = $(BUILD_DIR)/Viewer.exe
-MANAGED_CS = managed/Viewer.cs managed/World.cs managed/Components.cs \
-             managed/NativeBridge.cs managed/FreeCameraState.cs \
-             managed/PhysicsBridge.cs managed/PhysicsWorld.cs
-GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/Systems.cs game_logic/GameConstants.cs
+MANAGED_CS = managed/runtime/Viewer.cs managed/core/World.cs managed/core/Components.cs \
+             managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
+             managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
+GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/systems/InputMovementSystem.cs \
+    game_logic/systems/TimerSystem.cs \
+    game_logic/systems/PhysicsSystem.cs \
+    game_logic/systems/CameraSystems.cs \
+    game_logic/systems/LightSyncSystem.cs \
+    game_logic/systems/HierarchyTransformSystem.cs \
+    game_logic/systems/DebugSystems.cs \
+    game_logic/systems/RenderSyncSystem.cs
 VIEWER_CS = $(MANAGED_CS) $(GAMELOGIC_CS_FILES)
 SHADER_DIR = $(BUILD_DIR)/shaders
 VERT_SPV = $(SHADER_DIR)/vert.spv
@@ -60,7 +68,7 @@ $(UI_VERT_SPV): native/shaders/ui.vert | $(SHADER_DIR)
 $(UI_FRAG_SPV): native/shaders/ui.frag | $(SHADER_DIR)
 	glslc $< -o $@
 
-$(VIEWER_DYLIB): native/renderer.cpp native/bridge.cpp native/renderer.h native/CMakeLists.txt
+$(VIEWER_DYLIB): native/renderer/renderer.cpp native/renderer/vulkan_init.cpp native/renderer/vulkan_util.cpp native/scene/mesh.cpp native/scene/entity.cpp native/scene/material.cpp native/ui/ui.cpp native/bridge.cpp native/renderer.h native/CMakeLists.txt
 	cmake -S native -B $(NATIVE_BUILD) -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	cmake --build $(NATIVE_BUILD)
 	@ln -sf $(NATIVE_BUILD)/compile_commands.json compile_commands.json
@@ -91,15 +99,23 @@ app: viewer
 
 # --- Dev mode (hot reload) ---
 
-ENGINE_CS = managed/World.cs managed/Components.cs \
-            managed/NativeBridge.cs managed/FreeCameraState.cs \
-            managed/PhysicsBridge.cs managed/PhysicsWorld.cs
+ENGINE_CS = managed/core/World.cs managed/core/Components.cs \
+            managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
+            managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 ENGINE_DLL = $(BUILD_DIR)/Engine.dll
 
-GAMELOGIC_CS = game_logic/Game.cs game_logic/Systems.cs game_logic/GameConstants.cs
+GAMELOGIC_CS = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/systems/InputMovementSystem.cs \
+    game_logic/systems/TimerSystem.cs \
+    game_logic/systems/PhysicsSystem.cs \
+    game_logic/systems/CameraSystems.cs \
+    game_logic/systems/LightSyncSystem.cs \
+    game_logic/systems/HierarchyTransformSystem.cs \
+    game_logic/systems/DebugSystems.cs \
+    game_logic/systems/RenderSyncSystem.cs
 GAMELOGIC_DLL = $(BUILD_DIR)/GameLogic.dll
 
-VIEWERDEV_CS = managed/Viewer.cs managed/HotReload.cs
+VIEWERDEV_CS = managed/runtime/Viewer.cs managed/runtime/HotReload.cs
 VIEWERDEV_EXE = $(BUILD_DIR)/ViewerDev.exe
 
 $(ENGINE_DLL): $(ENGINE_CS) | $(BUILD_DIR)

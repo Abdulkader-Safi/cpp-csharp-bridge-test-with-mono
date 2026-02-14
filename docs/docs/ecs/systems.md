@@ -4,7 +4,7 @@ A system is a static method with the signature `void SystemName(World world)`. I
 
 ## Built-in Systems
 
-All built-in systems live in `game_logic/Systems.cs`.
+All built-in systems live in `game_logic/systems/` (one file per system, using a `partial class Systems` pattern).
 
 ### InputMovementSystem
 

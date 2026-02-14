@@ -9,7 +9,7 @@ The engine splits C# into three assemblies:
 | Assembly        | Contents                                         | Reloadable? |
 | --------------- | ------------------------------------------------ | ----------- |
 | `Engine.dll`    | World, Components, NativeBridge, FreeCameraState | No          |
-| `GameLogic.dll` | Game.cs, Systems.cs, GameConstants.cs            | Yes         |
+| `GameLogic.dll` | Game.cs, GameConstants.cs, systems/\*.cs         | Yes         |
 | `ViewerDev.exe` | Viewer.cs + HotReload.cs                         | No          |
 
 A `FileSystemWatcher` monitors `game_logic/` for `.cs` changes. On save:
@@ -24,7 +24,7 @@ This means **any** game logic change takes effect immediately:
 - New or removed entities in `Game.cs`
 - Changed light types or positions
 - Updated constants in `GameConstants.cs`
-- Modified system logic in `Systems.cs`
+- Modified system logic in `systems/*.cs`
 - Re-ordered system registration
 
 ## Usage
@@ -44,5 +44,5 @@ Then edit any file in `game_logic/` and save. The console will show:
 
 - Only `game_logic/` files are hot-reloadable. Engine changes in `managed/` require a restart.
 - Old assemblies leak memory (Mono cannot unload assemblies). Restart after many reloads.
-- Static fields in `Systems.cs` and `GameConstants.cs` values reset on each reload.
+- Static fields in `systems/*.cs` and `GameConstants.cs` values reset on each reload.
 - `make run` and `make app` are unaffected — they compile everything into a single `Viewer.exe` with no hot reload code.

@@ -7,25 +7,46 @@ The project uses a two-folder structure separating engine code from game code:
 ```
 managed/                        ← ENGINE (stable, user doesn't edit)
   SaFiEngine.csproj               .NET project file (IDE IntelliSense only, not used by build)
-  Viewer.cs                       Entry point (Main), main loop
-  World.cs                        ECS world: entities, components, systems, queries
-  Components.cs                   Built-in: Transform, MeshComponent, Movable, Camera, Light, Rigidbody, Collider
-  NativeBridge.cs                 P/Invoke declarations for C++ renderer
-  PhysicsBridge.cs                P/Invoke declarations for joltc physics library
-  PhysicsWorld.cs                 Jolt Physics lifecycle, body tracking, fixed timestep
-  FreeCameraState.cs              Static state for the debug free camera
-  HotReload.cs                    File watcher + recompiler (dev mode only)
+  core/
+    World.cs                      ECS world: entities, components, systems, queries
+    Components.cs                 Built-in: Transform, MeshComponent, Movable, Camera, Light, Rigidbody, Collider
+    FreeCameraState.cs            Static state for the debug free camera
+  rendering/
+    NativeBridge.cs               P/Invoke declarations for C++ renderer
+  physics/
+    PhysicsBridge.cs              P/Invoke declarations for joltc physics library
+    PhysicsWorld.cs               Jolt Physics lifecycle, body tracking, fixed timestep
+  runtime/
+    Viewer.cs                     Entry point (Main), main loop
+    HotReload.cs                  File watcher + recompiler (dev mode only)
 
 game_logic/                     ← GAME CODE (user edits these)
   Game.cs                         Scene setup + system registration (Game.Setup entry point)
-  Systems.cs                      Per-frame system logic (InputMovement, FreeCamera, etc.)
   GameConstants.cs                Tunable config values (debug, sensitivity, speed)
+  systems/                        Per-frame system logic (one file per system, partial class)
+    InputMovementSystem.cs        WASD input handling
+    TimerSystem.cs                Countdown/interval timers
+    PhysicsSystem.cs              Jolt physics step + body creation + transform sync
+    CameraSystems.cs              FreeCameraSystem + CameraFollowSystem
+    LightSyncSystem.cs            Push light data to GPU
+    HierarchyTransformSystem.cs   Parent-child world transforms
+    DebugSystems.cs               Debug overlay toggle + collider wireframes
+    RenderSyncSystem.cs           Push entity transforms to GPU (always last)
 
 native/
   joltc/                          Jolt Physics C API (git submodule)
   renderer.h                      VulkanRenderer class declaration
-  renderer.cpp                    Vulkan rendering + multi-entity API
   bridge.cpp                      extern "C" bridge functions
+  renderer/                       Core Vulkan renderer
+    renderer.cpp                  Init, cleanup, renderFrame, camera, input, time, lighting
+    vulkan_init.cpp               Instance, device, swapchain, pipelines, sync objects
+    vulkan_util.cpp               Buffer/image/shader utilities
+  scene/                          Scene objects
+    mesh.cpp                      glTF loading + procedural primitives
+    entity.cpp                    Entity pool management + debug entities
+    material.cpp                  Textures, materials, samplers
+  ui/                             UI overlay
+    ui.cpp                        UI pipeline, font atlas, text rendering
   shaders/
     shader.vert                   Vertex shader (UBO for view/proj, push constant for model)
     shader.frag                   Fragment shader (Blinn-Phong, up to 8 lights)
@@ -52,21 +73,29 @@ models/                           glTF model files (.glb)
 The Makefile uses two separate file lists — one for engine code, one for game logic:
 
 ```makefile
-MANAGED_CS = managed/Viewer.cs managed/World.cs managed/Components.cs \
-             managed/NativeBridge.cs managed/FreeCameraState.cs \
-             managed/PhysicsBridge.cs managed/PhysicsWorld.cs
-GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/Systems.cs game_logic/GameConstants.cs
+MANAGED_CS = managed/runtime/Viewer.cs managed/core/World.cs managed/core/Components.cs \
+             managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
+             managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
+GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/systems/InputMovementSystem.cs \
+    game_logic/systems/TimerSystem.cs \
+    game_logic/systems/PhysicsSystem.cs \
+    game_logic/systems/CameraSystems.cs \
+    game_logic/systems/LightSyncSystem.cs \
+    game_logic/systems/HierarchyTransformSystem.cs \
+    game_logic/systems/DebugSystems.cs \
+    game_logic/systems/RenderSyncSystem.cs
 VIEWER_CS = $(MANAGED_CS) $(GAMELOGIC_CS_FILES)
 ```
 
-- **Game files** go in `game_logic/` — add the path to `GAMELOGIC_CS_FILES` in the Makefile
-- **Engine files** go in `managed/` — add the path to `MANAGED_CS` in the Makefile
+- **Game files** go in `game_logic/` (or `game_logic/systems/` for systems) — add the path to `GAMELOGIC_CS_FILES` in the Makefile
+- **Engine files** go in the appropriate `managed/` subdirectory (`core/`, `rendering/`, `physics/`, or `runtime/`) — add the path to `MANAGED_CS` in the Makefile
 
 The `.csproj` uses `EnableDefaultCompileItems` so it discovers new files automatically — no project file changes needed. Only the Makefile needs updating.
 
 ## Adding New Components
 
-1. Create a class in `managed/Components.cs` (or a new file in `managed/`)
+1. Create a class in `managed/core/Components.cs` (or a new file in the appropriate `managed/` subdirectory)
 2. Add fields with default values
 3. If in a new file, add it to `MANAGED_CS` in the Makefile
 
@@ -80,9 +109,10 @@ public class Health
 
 ## Adding New Systems
 
-1. Add a static method to `game_logic/Systems.cs` (or a new file in `game_logic/`)
-2. Register it with `world.AddSystem()` in `game_logic/Game.cs`
-3. Place it before `RenderSyncSystem` in the registration order
+1. Create a new file in `game_logic/systems/` using the `partial class Systems` pattern (or add to an existing system file)
+2. Add the path to `GAMELOGIC_CS_FILES` in the Makefile
+3. Register it with `world.AddSystem()` in `game_logic/Game.cs`
+4. Place it before `RenderSyncSystem` in the registration order
 
 ```csharp
 public static void MySystem(World world)
@@ -111,9 +141,10 @@ public static class Game
 
 ## Hot Reload (Dev Mode)
 
-`make dev` watches `game_logic/` for `.cs` changes and live-reloads without restarting. On save, the engine recompiles all game logic files, resets the world (despawns all entities, clears lights), and re-runs `Game.Setup(world)` from the new assembly. This means any change to `Game.cs`, `Systems.cs`, or `GameConstants.cs` takes effect immediately — including new entities, changed lights, updated constants, and re-ordered systems.
+`make dev` watches `game_logic/` for `.cs` changes and live-reloads without restarting. On save, the engine recompiles all game logic files, resets the world (despawns all entities, clears lights), and re-runs `Game.Setup(world)` from the new assembly. This means any change to `Game.cs`, `GameConstants.cs`, or `systems/*.cs` takes effect immediately — including new entities, changed lights, updated constants, and re-ordered systems.
 
 Limitations:
+
 - Only `game_logic/` files are hot-reloadable. Engine changes (`managed/`) require a restart.
 - Old assemblies leak memory (Mono can't unload). Restart after many reloads.
-- Static fields in `Systems.cs` and `GameConstants.cs` values reset on each reload.
+- Static fields in `systems/*.cs` and `GameConstants.cs` values reset on each reload.

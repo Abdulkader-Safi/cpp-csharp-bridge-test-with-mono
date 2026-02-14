@@ -12,7 +12,7 @@ C# PhysicsWorld (managed/)         joltc (native/joltc/)
   PhysicsBridge.cs ──DllImport──> libjoltc.dylib
 ```
 
-`PhysicsWorld` is an engine-layer singleton that survives hot reloads. `PhysicsSystem` (in `game_logic/Systems.cs`) is hot-reloadable, so you can tune physics parameters live with `make dev`.
+`PhysicsWorld` is an engine-layer singleton that survives hot reloads. `PhysicsSystem` (in `game_logic/systems/PhysicsSystem.cs`) is hot-reloadable, so you can tune physics parameters live with `make dev`.
 
 ## Components
 

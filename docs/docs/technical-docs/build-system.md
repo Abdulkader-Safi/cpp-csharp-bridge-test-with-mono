@@ -54,7 +54,13 @@ find_package(glfw3 REQUIRED)
 find_package(glm REQUIRED)
 
 add_library(renderer SHARED
-    renderer.cpp
+    renderer/renderer.cpp
+    renderer/vulkan_init.cpp
+    renderer/vulkan_util.cpp
+    scene/mesh.cpp
+    scene/entity.cpp
+    scene/material.cpp
+    ui/ui.cpp
     bridge.cpp
 )
 
@@ -85,17 +91,25 @@ The Makefile runs CMake with `CMAKE_EXPORT_COMPILE_COMMANDS=ON` and symlinks `co
 - `stb_truetype.h` — TrueType font rasterizer (needs `#define STB_TRUETYPE_IMPLEMENTATION`)
 - `stb_image.h` — Image decoder (needs `#define STB_IMAGE_IMPLEMENTATION`)
 
-All three `#define` directives are at the top of `renderer.cpp`.
+Each `#define` lives in a separate `.cpp` file: `CGLTF_IMPLEMENTATION` in `scene/mesh.cpp`, `STB_IMAGE_IMPLEMENTATION` in `scene/material.cpp`, `STB_TRUETYPE_IMPLEMENTATION` in `ui/ui.cpp`.
 
 ## C# Compilation
 
 The Makefile uses two separate file lists — engine code and game logic — combined into `VIEWER_CS`:
 
 ```makefile
-MANAGED_CS = managed/Viewer.cs managed/World.cs managed/Components.cs \
-             managed/NativeBridge.cs managed/FreeCameraState.cs \
-             managed/PhysicsBridge.cs managed/PhysicsWorld.cs
-GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/Systems.cs game_logic/GameConstants.cs
+MANAGED_CS = managed/runtime/Viewer.cs managed/core/World.cs managed/core/Components.cs \
+             managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
+             managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
+GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/systems/InputMovementSystem.cs \
+    game_logic/systems/TimerSystem.cs \
+    game_logic/systems/PhysicsSystem.cs \
+    game_logic/systems/CameraSystems.cs \
+    game_logic/systems/LightSyncSystem.cs \
+    game_logic/systems/HierarchyTransformSystem.cs \
+    game_logic/systems/DebugSystems.cs \
+    game_logic/systems/RenderSyncSystem.cs
 VIEWER_CS = $(MANAGED_CS) $(GAMELOGIC_CS_FILES)
 
 $(VIEWER_EXE): $(VIEWER_CS)
@@ -114,25 +128,33 @@ The repo includes `SaFiEngine.sln` (repo root) and `managed/SaFiEngine.csproj` f
 
 ```makefile
 # Engine (stable) — World, Components, NativeBridge, FreeCameraState, PhysicsBridge, PhysicsWorld
-ENGINE_CS = managed/World.cs managed/Components.cs \
-            managed/NativeBridge.cs managed/FreeCameraState.cs \
-            managed/PhysicsBridge.cs managed/PhysicsWorld.cs
+ENGINE_CS = managed/core/World.cs managed/core/Components.cs \
+            managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
+            managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 ENGINE_DLL = $(BUILD_DIR)/Engine.dll
 
-# Game logic (hot-reloadable) — Game.cs, Systems.cs, GameConstants.cs
-GAMELOGIC_CS = game_logic/Game.cs game_logic/Systems.cs game_logic/GameConstants.cs
+# Game logic (hot-reloadable) — Game.cs, GameConstants.cs, systems/*.cs
+GAMELOGIC_CS = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/systems/InputMovementSystem.cs \
+    game_logic/systems/TimerSystem.cs \
+    game_logic/systems/PhysicsSystem.cs \
+    game_logic/systems/CameraSystems.cs \
+    game_logic/systems/LightSyncSystem.cs \
+    game_logic/systems/HierarchyTransformSystem.cs \
+    game_logic/systems/DebugSystems.cs \
+    game_logic/systems/RenderSyncSystem.cs
 GAMELOGIC_DLL = $(BUILD_DIR)/GameLogic.dll
 
 # Viewer with hot reload support
-VIEWERDEV_CS = managed/Viewer.cs managed/HotReload.cs
+VIEWERDEV_CS = managed/runtime/Viewer.cs managed/runtime/HotReload.cs
 VIEWERDEV_EXE = $(BUILD_DIR)/ViewerDev.exe
 ```
 
-| Assembly        | Contents                                                      | Reloadable? |
-| --------------- | ------------------------------------------------------------- | ----------- |
+| Assembly        | Contents                                                                      | Reloadable? |
+| --------------- | ----------------------------------------------------------------------------- | ----------- |
 | `Engine.dll`    | World, Components, NativeBridge, FreeCameraState, PhysicsBridge, PhysicsWorld | No          |
-| `GameLogic.dll` | Game.cs, Systems.cs, GameConstants.cs                         | Yes         |
-| `ViewerDev.exe` | Viewer.cs + HotReload.cs (compiled with `-define:HOT_RELOAD`) | No          |
+| `GameLogic.dll` | Game.cs, GameConstants.cs, systems/\*.cs                                      | Yes         |
+| `ViewerDev.exe` | Viewer.cs + HotReload.cs (compiled with `-define:HOT_RELOAD`)                 | No          |
 
 A `FileSystemWatcher` in `HotReload.cs` monitors `game_logic/` for `.cs` changes. On save, it auto-discovers all `.cs` files in the directory, recompiles `GameLogic.dll`, and loads the new assembly via reflection. The reload then looks for a `Game.Setup(World)` method in the new assembly:
 
@@ -160,5 +182,5 @@ VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json \
 
 **Adding a new C++ source file**: Add it to `add_library(renderer SHARED ...)` in `native/CMakeLists.txt`. CMake will pick it up on next build.
 
-**Adding a new C# file**: Engine files go in `managed/` — add the path to `MANAGED_CS` in the Makefile. Game files go in `game_logic/` — add the path to `GAMELOGIC_CS_FILES`. Game files in `game_logic/` are automatically hot-reloadable with `make dev`. The `.csproj` discovers files automatically, so no project file update is needed.
+**Adding a new C# file**: Engine files go in the appropriate `managed/` subdirectory (`core/`, `rendering/`, `physics/`, or `runtime/`) — add the path to `MANAGED_CS` in the Makefile. Game files go in `game_logic/` (systems in `game_logic/systems/`) — add the path to `GAMELOGIC_CS_FILES`. Game files are automatically hot-reloadable with `make dev`. The `.csproj` discovers files automatically, so no project file update is needed.
 :::
