@@ -6,12 +6,12 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="World.cs" />
-    <Compile Include="Components.cs" />
-    <Compile Include="NativeBridge.cs" />
-    <Compile Include="FreeCameraState.cs" />
-    <Compile Include="HotReload.cs" />
-    <Compile Include="PhysicsBridge.cs" />
-    <Compile Include="PhysicsWorld.cs" />
+    <Compile Include="core/World.cs" />
+    <Compile Include="core/Components.cs" />
+    <Compile Include="core/FreeCameraState.cs" />
+    <Compile Include="rendering/NativeBridge.cs" />
+    <Compile Include="runtime/HotReload.cs" />
+    <Compile Include="physics/PhysicsBridge.cs" />
+    <Compile Include="physics/PhysicsWorld.cs" />
   </ItemGroup>
 </Project>

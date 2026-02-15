@@ -140,15 +140,29 @@ int renderer_create_capsule_mesh(float radius, float height, int segments,
 void renderer_set_light(int index, int type, float posX, float posY, float posZ,
                         float dirX, float dirY, float dirZ, float r, float g,
                         float b, float intensity, float radius, float innerCone,
-                        float outerCone) {
+                        float outerCone, int castShadow) {
   g_renderer.setLight(index, type, posX, posY, posZ, dirX, dirY, dirZ, r, g, b,
-                      intensity, radius, innerCone, outerCone);
+                      intensity, radius, innerCone, outerCone, castShadow);
 }
 
 void renderer_clear_light(int index) { g_renderer.clearLight(index); }
 
 void renderer_set_ambient(float intensity) {
   g_renderer.setAmbientIntensity(intensity);
+}
+
+void renderer_set_shadow_map_size(int size) {
+  BRIDGE_GUARD_VOID(g_renderer.setShadowMapSize(size))
+}
+
+void renderer_set_shadow_bias(float bias) { g_renderer.setShadowBias(bias); }
+
+void renderer_set_point_shadow_bias(float bias) {
+  g_renderer.setPointShadowBias(bias);
+}
+
+void renderer_set_shadow_bounds(float extent) {
+  g_renderer.setShadowBounds(extent);
 }
 
 // --- Debug Overlay API ---

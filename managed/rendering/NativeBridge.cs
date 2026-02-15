@@ -92,9 +92,14 @@ namespace ECS
             float posX, float posY, float posZ,
             float dirX, float dirY, float dirZ,
             float r, float g, float b, float intensity,
-            float radius, float innerCone, float outerCone);
+            float radius, float innerCone, float outerCone,
+            int castShadow);
         [DllImport(LIB)] public static extern void renderer_clear_light(int index);
         [DllImport(LIB)] public static extern void renderer_set_ambient(float intensity);
+        [DllImport(LIB)] public static extern void renderer_set_shadow_map_size(int size);
+        [DllImport(LIB)] public static extern void renderer_set_shadow_bias(float bias);
+        [DllImport(LIB)] public static extern void renderer_set_point_shadow_bias(float bias);
+        [DllImport(LIB)] public static extern void renderer_set_shadow_bounds(float extent);
 
         // Convenience wrappers
         public static bool IsKeyPressed(int key)
@@ -149,10 +154,12 @@ namespace ECS
                                      float posX, float posY, float posZ,
                                      float dirX, float dirY, float dirZ,
                                      float r, float g, float b, float intensity,
-                                     float radius, float innerCone, float outerCone)
+                                     float radius, float innerCone, float outerCone,
+                                     int castShadow = 0)
         {
             renderer_set_light(index, type, posX, posY, posZ, dirX, dirY, dirZ,
-                               r, g, b, intensity, radius, innerCone, outerCone);
+                               r, g, b, intensity, radius, innerCone, outerCone,
+                               castShadow);
         }
 
         public static void ClearLight(int index)
@@ -163,6 +170,26 @@ namespace ECS
         public static void SetAmbient(float intensity)
         {
             renderer_set_ambient(intensity);
+        }
+
+        public static void SetShadowMapSize(int size)
+        {
+            renderer_set_shadow_map_size(size);
+        }
+
+        public static void SetShadowBias(float bias)
+        {
+            renderer_set_shadow_bias(bias);
+        }
+
+        public static void SetPointShadowBias(float bias)
+        {
+            renderer_set_point_shadow_bias(bias);
+        }
+
+        public static void SetShadowBounds(float extent)
+        {
+            renderer_set_shadow_bounds(extent);
         }
 
         // Procedural Primitives — full parameter versions

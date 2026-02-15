@@ -17,37 +17,30 @@ public static class Game
         }
 
         // Spawn movable entity (controlled by WASD)
-        int player = world.SpawnMeshEntity(meshId, new Transform());
-        world.AddComponent(player, new Rigidbody { Friction = 0.3f, Restitution = 0.7f, GravityFactor = 0.5f });
+        int player = world.SpawnMeshEntity(meshId, new Transform { Position = new Vec3(0f, -0.32f, 0f) });
         world.AddComponent(player, new Collider { Shape = ShapeType.Capsule, CapsuleRadius = 0.2f, DebugColor = Color.Blue });
         world.AddComponent(player, new Movable { Speed = 90f });
         world.AddComponent(player, new Camera());
 
-        // Second collider as child entity (box wireframe, follows player)
-        int playerBox = world.Spawn(
-            new Transform(),
-            new Hierarchy { Parent = player },
-            new Collider { Shape = ShapeType.Box, DebugColor = new Color("#ff6600") }
-        );
-
         // Static prop entity offset to the right
-        world.SpawnMeshEntity(meshId, new Transform { Position = new Vec3(2.5f, 0f, 0f) });
+        world.SpawnMeshEntity(meshId, new Transform { Position = new Vec3(2.5f, -0.32f, 0f) });
 
         // Directional sun light
-        int sun = world.Spawn(
+        world.Spawn(
             new Transform(),
             new Light
             {
                 Type = LightType.Directional,
-                Direction = new Vec3(1f, 1f, 1f),
-                Intensity = 1.0f
+                Direction = new Vec3(-1f, -0.5f, -0.5f),
+                Intensity = 1.0f,
+                CastShadow = true
             }
         );
 
         NativeBridge.SetAmbient(0.15f);
 
         // --- Procedural primitives showcase ---
-        int groundMesh = NativeBridge.CreatePlaneMesh(20f, 20f, new Color(0.3f, 0.3f, 0.3f));
+        int groundMesh = NativeBridge.CreatePlaneMesh(25f, 25f, new Color(0.3f, 0.3f, 0.3f));
         world.SpawnMeshEntity(groundMesh, new Transform { Position = new Vec3(0f, -1f, 0f) });
 
         int boxMesh = NativeBridge.CreateBoxMesh(1f, 1f, 1f, new Color(0.8f, 0.2f, 0.2f));
@@ -65,7 +58,7 @@ public static class Game
         // --- Physics demo entities ---
 
         // Physics ground plane (static)
-        int physGround = world.Spawn(
+        world.Spawn(
             new Transform { Position = new Vec3(0f, -1f, 0f) },
             new Rigidbody { MotionType = JPH_MotionType.Static, Friction = 0.8f },
             new Collider { Shape = ShapeType.Plane, PlaneHalfExtent = 100f }

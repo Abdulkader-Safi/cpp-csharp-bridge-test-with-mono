@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace ECS
@@ -88,19 +87,15 @@ namespace ECS
             {
                 case ShapeType.Box:
                     return NativeBridge.CreateBoxMesh(
-                        col.BoxHalfExtents.X * 2f, col.BoxHalfExtents.Y * 2f, col.BoxHalfExtents.Z * 2f,
-                        c.R, c.G, c.B);
+                        col.BoxHalfExtents.X * 2f, col.BoxHalfExtents.Y * 2f, col.BoxHalfExtents.Z * 2f, c);
                 case ShapeType.Sphere:
-                    return NativeBridge.CreateSphereMesh(
-                        col.SphereRadius, 16, 8, c.R, c.G, c.B);
+                    return NativeBridge.CreateSphereMesh(col.SphereRadius, 16, 8, c);
                 case ShapeType.Capsule:
                     return NativeBridge.CreateCapsuleMesh(
-                        col.CapsuleRadius, col.CapsuleHalfHeight * 2f, 16, 8,
-                        c.R, c.G, c.B);
+                        col.CapsuleRadius, col.CapsuleHalfHeight * 2f, 16, 8, c);
                 case ShapeType.Cylinder:
                     return NativeBridge.CreateCylinderMesh(
-                        col.CylinderRadius, col.CylinderHalfHeight * 2f, 16,
-                        c.R, c.G, c.B);
+                        col.CylinderRadius, col.CylinderHalfHeight * 2f, 16, c);
                 default:
                     return -1;
             }

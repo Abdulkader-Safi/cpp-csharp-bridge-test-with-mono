@@ -2,7 +2,7 @@
 
 A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop and all game logic through an Entity Component System, while a C++ shared library handles Vulkan rendering — connected via Mono P/Invoke.
 
-![Safi ECS Game Engine](assets/img5.png)
+![Safi ECS Game Engine](assets/img6.png)
 
 ## Features
 
@@ -12,6 +12,8 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - **Multi-Entity Rendering** — Spawn multiple entities with independent transforms using per-entity push constants
 - **Procedural Primitives** — Generate box, sphere, plane, cylinder, and capsule meshes without external files
 - **Dynamic Lighting** — Up to 8 simultaneous lights (directional, point, spot) with Blinn-Phong shading
+- **Shadow Mapping** — Real-time shadows for all light types: directional (orthographic depth map), spot (perspective depth map), and point (cubemap, 6-pass). PCF soft filtering, configurable resolution/bias/bounds from C#. Max 4 directional/spot + 2 point shadow casters
+- **Textures** — Image-based texturing with stb_image loading and Vulkan sampler support
 - **Camera System** — Orbit (third-person), first-person, and free debug fly camera with mouse look, zoom, and mode switching
 - **Keyboard & Mouse Input** — WASD/arrow key movement, mouse look, scroll wheel zoom, mouse buttons, cursor lock toggle
 - **Parent-Child Hierarchy** — Entity relationships with automatic world-space transform propagation
@@ -19,7 +21,7 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - **Timers** — Countdown and interval timers for cooldowns, spawning, and delays
 - **Delta Time** — Frame-independent movement via native-side GLFW timing
 - **Runtime Spawn/Despawn** — Create and destroy entities at runtime with automatic native resource cleanup
-- **Physics** — Jolt Physics integration via [joltc](https://github.com/amerkoleci/joltc) C API. Rigid body dynamics (static/kinematic/dynamic), collider shapes (box, sphere, capsule, cylinder, plane), gravity, friction, restitution, and damping. Fixed timestep (1/60s) with accumulator pattern.
+- **Physics** — Jolt Physics integration via [joltc](https://github.com/amerkoleci/joltc) C API. Rigid body dynamics (static/kinematic/dynamic), collider shapes (box, sphere, capsule, cylinder, plane), gravity, friction, restitution, and damping. Fixed timestep (1/60s) with accumulator pattern
 - **Hot Reload** — `make dev` watches `game_logic/` and live-reloads on save without restarting. Editing any file re-runs `Game.Setup`, so scene changes (new entities, lights, system registration) take effect immediately
 - **macOS App Bundle** — Packageable as a standalone `.app` with embedded runtime and assets
 
@@ -52,7 +54,7 @@ git submodule update --init --recursive
 make run
 ```
 
-This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, compiles all C# sources with Mono, and launches the viewer with the correct MoltenVK environment.
+This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, builds the Jolt Physics library, compiles all C# sources with Mono, and launches the viewer with the correct MoltenVK environment.
 
 ### Controls
 
@@ -81,26 +83,30 @@ This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, c
 
 #### Global
 
-| Input | Action                                                              |
-| ----- | ------------------------------------------------------------------- |
-| F3    | Toggle debug overlay (FPS, DT, entity count, collider wireframes)   |
+| Input | Action                                                            |
+| ----- | ----------------------------------------------------------------- |
+| F3    | Toggle debug overlay (FPS, DT, entity count, collider wireframes) |
 
 ## Architecture
 
 ```
-C# Engine (managed/)               C++ VulkanRenderer (native/)
-  World, Components, NativeBridge     Vulkan instance, swapchain, pipeline
-C# Game (game_logic/)                 Vertex/index buffers, push constants
-  Game.cs, Systems.cs                 UBOs for view/proj + lighting
-       └──── P/Invoke (DllImport) ────→ bridge.cpp (extern "C")
+C# Engine (managed/)                C++ Renderer (native/)         Physics (native/joltc/)
+  core/       World, Components       renderer/  Vulkan core          Jolt Physics C API
+  rendering/  NativeBridge             scene/     Mesh, Entity         libjoltc.dylib
+  physics/    PhysicsBridge, World     ui/        Text overlay         (git submodule)
+  runtime/    Viewer, HotReload        shaders/   GLSL → SPIR-V
+C# Game (game_logic/)                  bridge.cpp (extern "C")
+  Game.cs, systems/*.cs
+       └──── P/Invoke (DllImport) ────→
 ```
 
 The C# side owns the game loop and all ECS logic. Each frame it queries entities, runs systems in order, and pushes transforms and light data to the native renderer. The C++ side manages all GPU resources, shader pipelines, and draw calls.
 
 ### ECS Pattern
 
-- **Components** — Plain C# classes (data only): `Color`, `Transform`, `MeshComponent`, `Movable`, `Light`, `Camera`, `Rigidbody`, `Collider`
-- **Systems** — Static methods that query and mutate the world: `InputMovementSystem` → `TimerSystem` → `PhysicsSystem` → `FreeCameraSystem` → `CameraFollowSystem` → `LightSyncSystem` → `HierarchyTransformSystem` → `DebugOverlaySystem` → `DebugColliderRenderSystem` → `RenderSyncSystem`
+- **Components** — Plain C# classes (data only): `Color`, `Transform`, `MeshComponent`, `Movable`, `Light`, `Camera`, `Rigidbody`, `Collider`, `Hierarchy`, `DebugColor`
+- **Systems** — Static methods in `game_logic/systems/` (one file per system, `partial class Systems` pattern):
+  `InputMovement` → `Timer` → `Physics` → `FreeCamera` → `CameraFollow` → `LightSync` → `HierarchyTransform` → `DebugOverlay` → `DebugColliderRender` → `RenderSync`
 - **World** — Manages entity lifecycles, component storage, system registration, and delta time
 
 System execution order matters — `RenderSyncSystem` must always run last. Systems are registered in `game_logic/Game.cs`.
@@ -109,90 +115,110 @@ System execution order matters — `RenderSyncSystem` must always run last. Syst
 
 Changes are required in three places:
 
-1. `native/bridge.cpp` — `extern "C"` wrapper
-2. `native/renderer.h` + `renderer.cpp` — Implementation on the `VulkanRenderer` class
-3. `managed/NativeBridge.cs` — `[DllImport("renderer")]` declaration
+1. `native/renderer.h` + appropriate `.cpp` in `renderer/`, `scene/`, or `ui/` — Implementation
+2. `native/bridge.cpp` — `extern "C"` wrapper
+3. `managed/rendering/NativeBridge.cs` — `[DllImport("renderer")]` declaration
 
-New engine C# files go in `managed/` (add to `MANAGED_CS` in the Makefile). New game C# files go in `game_logic/` (add to `GAMELOGIC_CS_FILES` in the Makefile).
+New engine C# files go in the appropriate `managed/` subdirectory (add to `MANAGED_CS` and `ENGINE_CS` in the Makefile). New game system files go in `game_logic/systems/` (add to `GAMELOGIC_CS_FILES` and `GAMELOGIC_CS` in the Makefile).
 
 ### IDE Setup
 
-The repo includes `SaFiEngine.sln` and `managed/SaFiEngine.csproj` for C# IntelliSense (autocomplete, go-to-definition). These are used by the IDE only — the actual build uses `mcs` via the Makefile. Run `dotnet restore` once after cloning to generate the project assets the language server needs.
+The repo includes `SaFiEngine.sln` and `.csproj` files for C# IntelliSense (autocomplete, go-to-definition). These are used by the IDE only — the actual build uses `mcs` via the Makefile. Run `dotnet restore` once after cloning to generate the project assets the language server needs.
 
 ## Make Targets
 
-| Target         | Description                            |
-| -------------- | -------------------------------------- |
-| `make run`     | Build everything and run the viewer    |
-| `make dev`     | Build and run with hot reload          |
-| `make viewer`  | Build shaders + native lib + C# exe    |
-| `make app`     | Build macOS `.app` bundle              |
-| `make shaders` | Compile GLSL → SPIR-V only             |
-| `make clean`   | Remove all build artifacts             |
-| `make all`     | Build hello demo (basic P/Invoke test) |
-| `make help`    | Show available targets                 |
+| Target         | Description                                        |
+| -------------- | -------------------------------------------------- |
+| `make run`     | Build everything and run the viewer                |
+| `make dev`     | Build and run with hot reload                      |
+| `make viewer`  | Build shaders + C++ dylib + physics dylib + C# exe |
+| `make app`     | Build macOS `.app` bundle                          |
+| `make shaders` | Compile GLSL shaders to SPIR-V only                |
+| `make clean`   | Remove all build artifacts                         |
+| `make help`    | Show available targets                             |
 
 ## Project Structure
 
 ```
 .
-├── Makefile                          # Build automation
-├── SaFiEngine.sln                   # Solution file (IDE project discovery)
-├── build-app.sh                     # macOS .app packaging script
+├── Makefile                             # Build automation
+├── SaFiEngine.sln                       # Solution file (IDE IntelliSense only)
+├── build-app.sh                         # macOS .app packaging script
 ├── native/
-│   ├── joltc/                       # Jolt Physics C API (git submodule)
-│   ├── CMakeLists.txt               # CMake config for shared library
-│   ├── renderer.cpp                 # Vulkan renderer implementation
-│   ├── renderer.h                   # Renderer class declaration
-│   ├── bridge.cpp                   # C-linkage P/Invoke bridge
+│   ├── renderer.h                       # VulkanRenderer class declaration
+│   ├── bridge.cpp                       # C-linkage P/Invoke bridge
+│   ├── CMakeLists.txt                   # CMake config for shared library
+│   ├── renderer/                        # Core Vulkan implementation
+│   │   ├── renderer.cpp                 #   Init, cleanup, renderFrame, camera, lighting, shadows
+│   │   ├── vulkan_init.cpp              #   Instance, device, swapchain, pipelines, descriptors
+│   │   └── vulkan_util.cpp              #   Buffers, images, shader modules
+│   ├── scene/                           # Scene objects
+│   │   ├── mesh.cpp                     #   glTF loading, procedural primitives
+│   │   ├── entity.cpp                   #   Entity pool, debug entities
+│   │   └── material.cpp                 #   Textures, samplers
+│   ├── ui/                              # UI overlay
+│   │   └── ui.cpp                       #   Pipeline, font atlas, text rendering
 │   ├── shaders/
-│   │   ├── shader.vert              # Vertex shader (GLSL 4.5)
-│   │   ├── shader.frag              # Fragment shader (Blinn-Phong lighting)
-│   │   ├── ui.vert                  # UI vertex shader (2D pixel-to-NDC)
-│   │   └── ui.frag                  # UI fragment shader (font atlas sampling)
+│   │   ├── shader.vert                  # 3D scene vertex shader
+│   │   ├── shader.frag                  # 3D scene fragment shader (Blinn-Phong + shadows)
+│   │   ├── shadow.vert                  # Shadow map vertex shader (directional/spot)
+│   │   ├── shadow_point.vert            # Point shadow cubemap vertex shader
+│   │   ├── shadow_point.frag            # Point shadow cubemap fragment shader
+│   │   ├── ui.vert                      # UI vertex shader (2D pixel-to-NDC)
+│   │   └── ui.frag                      # UI fragment shader (font atlas sampling)
+│   ├── joltc/                           # Jolt Physics C API (git submodule)
 │   └── vendor/
-│       ├── cgltf.h                  # glTF 2.0 parsing library
-│       ├── stb_truetype.h           # Font rasterization library
-│       └── stb_image.h             # Image decoding library
-├── managed/                         # ENGINE (stable, user doesn't edit)
-│   ├── SaFiEngine.csproj           # Project file (IDE IntelliSense only, not used by build)
-│   ├── Viewer.cs                    # Entry point — calls Game.Setup(), runs game loop
-│   ├── World.cs                     # ECS world: entities, components, systems
-│   ├── Components.cs                # Color, Transform, MeshComponent, Movable, Light, Camera, Rigidbody, Collider
-│   ├── NativeBridge.cs              # P/Invoke bindings to C++ renderer
-│   ├── PhysicsBridge.cs             # P/Invoke bindings to joltc physics library
-│   ├── PhysicsWorld.cs              # Jolt Physics lifecycle, body tracking, fixed timestep
-│   ├── FreeCameraState.cs           # Static state for the debug free camera
-│   └── HotReload.cs                 # File watcher + recompiler (dev mode)
-├── game_logic/                      # GAME CODE (user edits these)
-│   ├── Game.cs                      # Scene setup + system registration
-│   ├── Systems.cs                   # Per-frame system logic
-│   └── GameConstants.cs             # Tunable config values (debug, sensitivity, speed)
+│       ├── cgltf.h                      # glTF 2.0 parsing library
+│       ├── stb_truetype.h               # Font rasterization library
+│       └── stb_image.h                  # Image decoding library
+├── managed/                             # ENGINE (stable, user doesn't edit)
+│   ├── SaFiEngine.csproj               # Project file (IDE IntelliSense only)
+│   ├── core/
+│   │   ├── World.cs                     # ECS world: entities, components, systems
+│   │   ├── Components.cs                # Transform, MeshComponent, Light, Camera, Rigidbody, Collider, etc.
+│   │   └── FreeCameraState.cs           # Static state for the debug free camera
+│   ├── rendering/
+│   │   └── NativeBridge.cs              # P/Invoke bindings to C++ renderer
+│   ├── physics/
+│   │   ├── PhysicsBridge.cs             # P/Invoke bindings to joltc physics library
+│   │   └── PhysicsWorld.cs              # Jolt Physics lifecycle, body tracking, fixed timestep
+│   └── runtime/
+│       ├── Viewer.cs                    # Entry point — calls Game.Setup(), runs game loop
+│       └── HotReload.cs                 # File watcher + recompiler (dev mode)
+├── game_logic/                          # GAME CODE (user edits these)
+│   ├── GameLogic.csproj                 # Project file (IDE IntelliSense only)
+│   ├── Game.cs                          # Scene setup + system registration
+│   ├── GameConstants.cs                 # Tunable config values (debug, sensitivity, speed)
+│   └── systems/                         # One file per system (partial class pattern)
+│       ├── InputMovementSystem.cs
+│       ├── TimerSystem.cs
+│       ├── PhysicsSystem.cs
+│       ├── CameraSystems.cs
+│       ├── LightSyncSystem.cs
+│       ├── HierarchyTransformSystem.cs
+│       ├── DebugSystems.cs
+│       └── RenderSyncSystem.cs
 ├── assets/
 │   └── fonts/
-│       └── RobotoMono-Regular.ttf   # Monospace font for debug overlay
-├── models/                          # glTF models (.glb)
-├── docs/                            # Rspress user-facing documentation site
-├── technical_docs/                  # Rspress technical/renderer internals docs
-├── plans/                           # Roadmap and planning docs
-└── build/                           # Generated build artifacts
+│       └── RobotoMono-Regular.ttf       # Monospace font for debug overlay
+├── models/                              # glTF models (.glb)
+├── docs/                                # Rspress documentation site
+├── plans/                               # Roadmap and planning docs
+└── build/                               # Generated build artifacts
 ```
 
 ## Documentation
 
-The project includes two [Rspress](https://rspress.dev/) documentation sites:
-
-- **`docs/`** — User-facing docs covering architecture, ECS usage, and the feature roadmap
-- **`technical_docs/`** — Renderer internals: Vulkan pipeline setup, shaders, data structures, bridge API
+The project includes an [Rspress](https://rspress.dev/) documentation site covering architecture, ECS usage, features, and the roadmap:
 
 ```sh
-cd docs && bun install && bun run dev              # User docs dev server
-cd technical_docs && bun install && bun run dev    # Technical docs dev server
+cd docs && bun install && bun run dev    # Dev server
+cd docs && bun run build                 # Production build
 ```
 
 ## Roadmap
 
-The engine currently implements 23 core features. The [full roadmap](plans/features.md) tracks 100+ planned features across rendering (textures, PBR, shadows), animation (skeletal, blending), physics (collision, rigidbody), scene management, audio, UI, AI, and cross-platform support including web export.
+The [full roadmap](plans/features.md) tracks 100+ planned features across rendering (PBR, post-processing), animation (skeletal, blending), physics (collision callbacks), scene management, audio, UI, AI, and cross-platform support including web export.
 
 ## Support
 

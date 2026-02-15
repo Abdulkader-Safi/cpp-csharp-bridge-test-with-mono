@@ -75,13 +75,14 @@ Lights beyond slot 7 are ignored. The system automatically manages slot assignme
 
 ## Light Properties Reference
 
-| Field          | Type        | Default                 | Description                                |
-| -------------- | ----------- | ----------------------- | ------------------------------------------ |
-| `Type`         | `LightType` | `LightType.Directional` | `Directional`, `Point`, or `Spot`          |
-| `LightColor`   | `Color`     | `Color.White`           | Light color                                |
-| `Intensity`    | `float`     | `1`                     | Brightness multiplier                      |
-| `Direction`    | `Vec3`      | `(0, -1, 0)`            | Direction (directional and spot)           |
-| `Radius`       | `float`     | `10`                    | Attenuation radius (point and spot)        |
-| `InnerConeDeg` | `float`     | `12.5`                  | Inner cone angle in degrees (spot only)    |
-| `OuterConeDeg` | `float`     | `17.5`                  | Outer cone angle in degrees (spot only)    |
-| `_LightIndex`  | `int`       | `-1`                    | Auto-assigned slot index (engine-internal) |
+| Field          | Type        | Default                 | Description                                              |
+| -------------- | ----------- | ----------------------- | -------------------------------------------------------- |
+| `Type`         | `LightType` | `LightType.Directional` | `Directional`, `Point`, or `Spot`                        |
+| `LightColor`   | `Color`     | `Color.White`           | Light color                                              |
+| `Intensity`    | `float`     | `1`                     | Brightness multiplier                                    |
+| `Direction`    | `Vec3`      | `(0, -1, 0)`            | Direction (directional and spot)                         |
+| `Radius`       | `float`     | `10`                    | Attenuation radius (point and spot)                      |
+| `InnerConeDeg` | `float`     | `12.5`                  | Inner cone angle in degrees (spot only)                  |
+| `OuterConeDeg` | `float`     | `17.5`                  | Outer cone angle in degrees (spot only)                  |
+| `CastShadow`   | `bool`      | `false`                 | Enable shadow casting (see [Shadows](/features/shadows)) |
+| `_LightIndex`  | `int`       | `-1`                    | Auto-assigned slot index (engine-internal)               |

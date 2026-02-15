@@ -67,8 +67,15 @@ bool VulkanRenderer::init(int width, int height, const char *title) {
     createGraphicsPipeline();
     createCommandPool();
     createDepthResources();
+    createShadowRenderPass();
+    createShadowResources();
+    createShadowPipeline();
+    createCubeShadowResources();
+    createPointShadowPipeline();
     createFramebuffers();
     createUniformBuffers();
+    createShadowUBOBuffers();
+    createPointShadowUBOBuffers();
     createDescriptorPool();
     createDescriptorSets();
     createTextureSampler();
@@ -98,6 +105,8 @@ void VulkanRenderer::cleanup() {
 
   cleanupUIResources();
   cleanupMaterialResources();
+  cleanupCubeShadowResources();
+  cleanupShadowResources();
   cleanupSwapchain();
 
   for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
@@ -200,6 +209,8 @@ void VulkanRenderer::renderFrame() {
   vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
 
   updateUniformBuffer(currentFrame_);
+  updateShadowData(currentFrame_);
+  updatePointShadowData(currentFrame_);
 
   if (debugOverlayEnabled_) {
     buildDebugOverlayGeometry();
@@ -257,6 +268,10 @@ void VulkanRenderer::recordCommandBuffer(VkCommandBuffer commandBuffer,
   beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
   checkVk(vkBeginCommandBuffer(commandBuffer, &beginInfo),
           "Failed to begin command buffer");
+
+  // Shadow passes (before main render pass)
+  recordShadowPass(commandBuffer);
+  recordPointShadowPass(commandBuffer);
 
   VkRenderPassBeginInfo renderPassInfo{};
   renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -436,7 +451,8 @@ void VulkanRenderer::recalcNumLights() {
 void VulkanRenderer::setLight(int index, int type, float posX, float posY,
                               float posZ, float dirX, float dirY, float dirZ,
                               float r, float g, float b, float intensity,
-                              float radius, float innerCone, float outerCone) {
+                              float radius, float innerCone, float outerCone,
+                              int castShadow) {
   if (index < 0 || index >= MAX_LIGHTS)
     return;
 
@@ -449,6 +465,8 @@ void VulkanRenderer::setLight(int index, int type, float posX, float posY,
   light.radius = radius;
   light.type = type;
 
+  castShadowFlags_[index] = (castShadow != 0);
+
   recalcNumLights();
 }
 
@@ -457,11 +475,343 @@ void VulkanRenderer::clearLight(int index) {
     return;
 
   lightData_.lights[index] = GpuLight{};
+  castShadowFlags_[index] = false;
   recalcNumLights();
 }
 
 void VulkanRenderer::setAmbientIntensity(float intensity) {
   lightData_.ambientIntensity = intensity;
+}
+
+// ---------------------------------------------------------------------------
+// Shadow mapping
+// ---------------------------------------------------------------------------
+
+void VulkanRenderer::setShadowMapSize(int size) {
+  uint32_t newSize = static_cast<uint32_t>(size);
+  if (newSize == shadowMapSize_ || newSize == 0)
+    return;
+
+  vkDeviceWaitIdle(device_);
+  shadowMapSize_ = newSize;
+
+  // Recreate shadow map images/views/framebuffers at new resolution
+  for (int i = 0; i < MAX_SHADOW_LIGHTS; i++) {
+    if (shadowMaps_[i].framebuffer)
+      vkDestroyFramebuffer(device_, shadowMaps_[i].framebuffer, nullptr);
+    if (shadowMaps_[i].imageView)
+      vkDestroyImageView(device_, shadowMaps_[i].imageView, nullptr);
+    if (shadowMaps_[i].image)
+      vkDestroyImage(device_, shadowMaps_[i].image, nullptr);
+    if (shadowMaps_[i].memory)
+      vkFreeMemory(device_, shadowMaps_[i].memory, nullptr);
+    shadowMaps_[i] = {};
+  }
+  createShadowResources();
+
+  // Recreate cubemap shadow images/views/framebuffers at new resolution
+  for (int i = 0; i < MAX_POINT_SHADOW_LIGHTS; i++) {
+    for (int f = 0; f < 6; f++) {
+      if (cubeShadowMaps_[i].framebuffers[f])
+        vkDestroyFramebuffer(device_, cubeShadowMaps_[i].framebuffers[f],
+                             nullptr);
+      if (cubeShadowMaps_[i].faceViews[f])
+        vkDestroyImageView(device_, cubeShadowMaps_[i].faceViews[f], nullptr);
+    }
+    if (cubeShadowMaps_[i].cubemapView)
+      vkDestroyImageView(device_, cubeShadowMaps_[i].cubemapView, nullptr);
+    if (cubeShadowMaps_[i].image)
+      vkDestroyImage(device_, cubeShadowMaps_[i].image, nullptr);
+    if (cubeShadowMaps_[i].memory)
+      vkFreeMemory(device_, cubeShadowMaps_[i].memory, nullptr);
+    cubeShadowMaps_[i] = {};
+  }
+  createCubeShadowResources();
+
+  // Update descriptor sets with new shadow map views
+  for (size_t i = 0; i < descriptorSets_.size(); i++) {
+    std::array<VkDescriptorImageInfo, MAX_SHADOW_LIGHTS> shadowImageInfos{};
+    for (int s = 0; s < MAX_SHADOW_LIGHTS; s++) {
+      shadowImageInfos[s].sampler = shadowSampler_;
+      shadowImageInfos[s].imageView = shadowMaps_[s].imageView;
+      shadowImageInfos[s].imageLayout =
+          VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+    }
+
+    std::array<VkDescriptorImageInfo, MAX_POINT_SHADOW_LIGHTS> cubeImageInfos{};
+    for (int s = 0; s < MAX_POINT_SHADOW_LIGHTS; s++) {
+      cubeImageInfos[s].sampler = shadowSampler_;
+      cubeImageInfos[s].imageView = cubeShadowMaps_[s].cubemapView;
+      cubeImageInfos[s].imageLayout =
+          VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+    }
+
+    std::array<VkWriteDescriptorSet, 2> writes{};
+    writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    writes[0].dstSet = descriptorSets_[i];
+    writes[0].dstBinding = 3;
+    writes[0].dstArrayElement = 0;
+    writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    writes[0].descriptorCount = MAX_SHADOW_LIGHTS;
+    writes[0].pImageInfo = shadowImageInfos.data();
+
+    writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    writes[1].dstSet = descriptorSets_[i];
+    writes[1].dstBinding = 5;
+    writes[1].dstArrayElement = 0;
+    writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    writes[1].descriptorCount = MAX_POINT_SHADOW_LIGHTS;
+    writes[1].pImageInfo = cubeImageInfos.data();
+
+    vkUpdateDescriptorSets(device_, static_cast<uint32_t>(writes.size()),
+                           writes.data(), 0, nullptr);
+  }
+}
+
+void VulkanRenderer::setShadowBias(float bias) {
+  shadowData_.shadowBias = bias;
+}
+
+void VulkanRenderer::setPointShadowBias(float bias) {
+  pointShadowData_.pointShadowBias = bias;
+}
+
+void VulkanRenderer::setShadowBounds(float extent) {
+  shadowOrthoExtent_ = extent;
+}
+
+glm::mat4 VulkanRenderer::computeDirectionalLightMatrix(int lightIndex) const {
+  glm::vec3 lightDir = glm::vec3(lightData_.lights[lightIndex].direction);
+  if (glm::length(lightDir) < 0.001f)
+    lightDir = glm::vec3(0.0f, -1.0f, 0.0f);
+  lightDir = glm::normalize(lightDir);
+
+  glm::vec3 lightPos = cameraTarget_ - lightDir * shadowOrthoExtent_ * 1.5f;
+
+  // Up vector fallback when direction is near-vertical
+  glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
+  if (glm::abs(glm::dot(lightDir, up)) > 0.99f)
+    up = glm::vec3(0.0f, 0.0f, 1.0f);
+
+  glm::mat4 lightView = glm::lookAt(lightPos, cameraTarget_, up);
+  glm::mat4 lightProj =
+      glm::ortho(-shadowOrthoExtent_, shadowOrthoExtent_, -shadowOrthoExtent_,
+                 shadowOrthoExtent_, 0.1f, shadowOrthoExtent_ * 4.0f);
+  lightProj[1][1] *= -1; // Vulkan Y-flip
+
+  return lightProj * lightView;
+}
+
+glm::mat4 VulkanRenderer::computeSpotLightMatrix(int lightIndex) const {
+  const GpuLight &light = lightData_.lights[lightIndex];
+  glm::vec3 pos = glm::vec3(light.position);
+  glm::vec3 dir = glm::normalize(glm::vec3(light.direction));
+
+  glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
+  if (glm::abs(glm::dot(dir, up)) > 0.99f)
+    up = glm::vec3(0.0f, 0.0f, 1.0f);
+
+  glm::mat4 lightView = glm::lookAt(pos, pos + dir, up);
+  float fov = glm::acos(glm::clamp(light.outerCone, -1.0f, 1.0f)) * 2.0f;
+  float farPlane = light.radius > 0.0f ? light.radius : 50.0f;
+  glm::mat4 lightProj = glm::perspective(fov, 1.0f, 0.1f, farPlane);
+  lightProj[1][1] *= -1; // Vulkan Y-flip
+
+  return lightProj * lightView;
+}
+
+void VulkanRenderer::updateShadowData(uint32_t currentImage) {
+  int shadowCount = 0;
+  shadowData_.shadowLightIndices = glm::ivec4(-1);
+
+  for (int i = 0; i < MAX_LIGHTS && shadowCount < MAX_SHADOW_LIGHTS; i++) {
+    if (!castShadowFlags_[i])
+      continue;
+    if (lightData_.lights[i].color.w <= 0.0f)
+      continue;
+
+    if (lightData_.lights[i].type == LIGHT_DIRECTIONAL) {
+      shadowData_.lightSpaceMatrices[shadowCount] =
+          computeDirectionalLightMatrix(i);
+    } else if (lightData_.lights[i].type == LIGHT_SPOT) {
+      shadowData_.lightSpaceMatrices[shadowCount] = computeSpotLightMatrix(i);
+    } else {
+      // Point lights — skip for now (Phase 3)
+      continue;
+    }
+
+    shadowData_.shadowLightIndices[shadowCount] = i;
+    shadowCount++;
+  }
+
+  shadowData_.numShadowLights = shadowCount;
+
+  memcpy(shadowBuffersMapped_[currentImage], &shadowData_, sizeof(shadowData_));
+}
+
+void VulkanRenderer::recordShadowPass(VkCommandBuffer cmd) {
+  if (shadowData_.numShadowLights == 0)
+    return;
+
+  VkViewport viewport{};
+  viewport.width = static_cast<float>(shadowMapSize_);
+  viewport.height = static_cast<float>(shadowMapSize_);
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+
+  VkRect2D scissor{};
+  scissor.extent = {shadowMapSize_, shadowMapSize_};
+
+  VkClearValue clearValue{};
+  clearValue.depthStencil = {1.0f, 0};
+
+  VkBuffer vertexBuffers[] = {vertexBuffer_};
+  VkDeviceSize vbOffsets[] = {0};
+
+  for (int s = 0; s < shadowData_.numShadowLights; s++) {
+    VkRenderPassBeginInfo rpInfo{};
+    rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    rpInfo.renderPass = shadowRenderPass_;
+    rpInfo.framebuffer = shadowMaps_[s].framebuffer;
+    rpInfo.renderArea.extent = {shadowMapSize_, shadowMapSize_};
+    rpInfo.clearValueCount = 1;
+    rpInfo.pClearValues = &clearValue;
+
+    vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadowPipeline_);
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, vbOffsets);
+    vkCmdBindIndexBuffer(cmd, indexBuffer_, 0, VK_INDEX_TYPE_UINT32);
+
+    for (size_t i = 0; i < entities_.size(); i++) {
+      const auto &ent = entities_[i];
+      if (!ent.active)
+        continue;
+
+      const MeshData &mesh = meshes_[ent.meshId];
+
+      ShadowPushConstants pc{};
+      pc.lightViewProj = shadowData_.lightSpaceMatrices[s];
+      pc.model = ent.transform;
+      vkCmdPushConstants(cmd, shadowPipelineLayout_, VK_SHADER_STAGE_VERTEX_BIT,
+                         0, sizeof(ShadowPushConstants), &pc);
+
+      vkCmdDrawIndexed(cmd, mesh.indexCount, 1, mesh.indexOffset,
+                       mesh.vertexOffset, 0);
+    }
+
+    vkCmdEndRenderPass(cmd);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Point light cubemap shadows
+// ---------------------------------------------------------------------------
+
+void VulkanRenderer::updatePointShadowData(uint32_t currentImage) {
+  int count = 0;
+  pointShadowData_.pointShadowLightIndices = glm::ivec4(-1);
+
+  for (int i = 0; i < MAX_LIGHTS && count < MAX_POINT_SHADOW_LIGHTS; i++) {
+    if (!castShadowFlags_[i])
+      continue;
+    if (lightData_.lights[i].color.w <= 0.0f)
+      continue;
+    if (lightData_.lights[i].type != LIGHT_POINT)
+      continue;
+
+    float farPlane = lightData_.lights[i].radius > 0.0f
+                         ? lightData_.lights[i].radius
+                         : 50.0f;
+    pointShadowData_.pointLightPositions[count] =
+        glm::vec4(glm::vec3(lightData_.lights[i].position), farPlane);
+    pointShadowData_.pointShadowLightIndices[count] = i;
+    count++;
+  }
+
+  pointShadowData_.numPointShadowLights = count;
+
+  memcpy(pointShadowBuffersMapped_[currentImage], &pointShadowData_,
+         sizeof(pointShadowData_));
+}
+
+void VulkanRenderer::recordPointShadowPass(VkCommandBuffer cmd) {
+  if (pointShadowData_.numPointShadowLights == 0)
+    return;
+
+  VkViewport viewport{};
+  viewport.width = static_cast<float>(shadowMapSize_);
+  viewport.height = static_cast<float>(shadowMapSize_);
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+
+  VkRect2D scissor{};
+  scissor.extent = {shadowMapSize_, shadowMapSize_};
+
+  VkClearValue clearValue{};
+  clearValue.depthStencil = {1.0f, 0};
+
+  // 6 face directions: +X, -X, +Y, -Y, +Z, -Z
+  static const glm::vec3 faceTargets[6] = {{1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
+                                           {0, -1, 0}, {0, 0, 1},  {0, 0, -1}};
+  static const glm::vec3 faceUps[6] = {{0, -1, 0}, {0, -1, 0}, {0, 0, 1},
+                                       {0, 0, -1}, {0, -1, 0}, {0, -1, 0}};
+
+  for (int p = 0; p < pointShadowData_.numPointShadowLights; p++) {
+    glm::vec3 lightPos = glm::vec3(pointShadowData_.pointLightPositions[p]);
+    float farPlane = pointShadowData_.pointLightPositions[p].w;
+    glm::mat4 proj =
+        glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, farPlane);
+    proj[1][1] *= -1; // Vulkan Y-flip
+
+    for (int face = 0; face < 6; face++) {
+      glm::mat4 view =
+          glm::lookAt(lightPos, lightPos + faceTargets[face], faceUps[face]);
+      glm::mat4 lightViewProj = proj * view;
+
+      VkRenderPassBeginInfo rpInfo{};
+      rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+      rpInfo.renderPass = shadowRenderPass_;
+      rpInfo.framebuffer = cubeShadowMaps_[p].framebuffers[face];
+      rpInfo.renderArea.extent = {shadowMapSize_, shadowMapSize_};
+      rpInfo.clearValueCount = 1;
+      rpInfo.pClearValues = &clearValue;
+
+      vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
+      vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                        pointShadowPipeline_);
+      vkCmdSetViewport(cmd, 0, 1, &viewport);
+      vkCmdSetScissor(cmd, 0, 1, &scissor);
+
+      VkBuffer vbs[] = {vertexBuffer_};
+      VkDeviceSize vbOff[] = {0};
+      vkCmdBindVertexBuffers(cmd, 0, 1, vbs, vbOff);
+      vkCmdBindIndexBuffer(cmd, indexBuffer_, 0, VK_INDEX_TYPE_UINT32);
+
+      for (size_t e = 0; e < entities_.size(); e++) {
+        const auto &ent = entities_[e];
+        if (!ent.active)
+          continue;
+
+        const MeshData &mesh = meshes_[ent.meshId];
+
+        PointShadowPushConstants pc{};
+        pc.lightViewProj = lightViewProj;
+        pc.model = ent.transform;
+        pc.lightPosAndFar = glm::vec4(lightPos, farPlane);
+        vkCmdPushConstants(cmd, pointShadowPipelineLayout_,
+                           VK_SHADER_STAGE_VERTEX_BIT |
+                               VK_SHADER_STAGE_FRAGMENT_BIT,
+                           0, sizeof(PointShadowPushConstants), &pc);
+
+        vkCmdDrawIndexed(cmd, mesh.indexCount, 1, mesh.indexOffset,
+                         mesh.vertexOffset, 0);
+      }
+
+      vkCmdEndRenderPass(cmd);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

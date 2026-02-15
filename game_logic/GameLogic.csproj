@@ -5,7 +5,7 @@
     <RootNamespace>ECS</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../managed/Viewer.cs" Link="Viewer.cs" />
+    <Compile Include="../managed/runtime/Viewer.cs" Link="Viewer.cs" />
     <ProjectReference Include="../managed/SaFiEngine.csproj" />
   </ItemGroup>
 </Project>

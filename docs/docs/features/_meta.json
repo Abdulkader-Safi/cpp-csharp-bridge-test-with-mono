@@ -2,6 +2,7 @@
   "rendering",
   "primitive-shapes",
   "lighting",
+  "shadows",
   "textures",
   "physics",
   "camera",

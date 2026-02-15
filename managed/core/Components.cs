@@ -134,6 +134,7 @@ namespace ECS
         public Vec3 Direction = new Vec3(0f, -1f, 0f);
         public float Radius = 10f;
         public float InnerConeDeg = 12.5f, OuterConeDeg = 17.5f;
+        public bool CastShadow = false;
         public int _LightIndex = -1;
     }
 

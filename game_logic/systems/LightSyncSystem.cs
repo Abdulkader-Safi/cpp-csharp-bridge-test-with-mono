@@ -24,7 +24,8 @@ namespace ECS
                     tr.Position.X, tr.Position.Y, tr.Position.Z,
                     light.Direction.X, light.Direction.Y, light.Direction.Z,
                     light.LightColor.R, light.LightColor.G, light.LightColor.B, light.Intensity,
-                    light.Radius, innerCos, outerCos);
+                    light.Radius, innerCos, outerCos,
+                    light.CastShadow ? 1 : 0);
                 slot++;
             }
 

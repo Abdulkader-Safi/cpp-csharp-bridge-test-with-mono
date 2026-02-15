@@ -1,34 +1,35 @@
 ## What You Already Have
 
-| Feature                                                       | Status |
-| ------------------------------------------------------------- | ------ |
-| ECS (World, Entities, Components, Systems, Queries)           | Done   |
-| 3D Mesh loading (glTF)                                        | Done   |
-| Multi-entity rendering (push constants)                       | Done   |
-| Transform component (position, rotation, scale, matrix)       | Done   |
-| Orbit camera (keyboard + mouse look, ESC toggle)              | Done   |
-| Keyboard input (polling)                                      | Done   |
-| Mouse input (position, cursor lock)                           | Done   |
-| Depth testing / back-face culling                             | Done   |
-| Multiple dynamic lights (directional/point/spot, max 8)       | Done   |
-| Delta time (native C++ via glfwGetTime)                       | Done   |
-| macOS .app bundle                                             | Done   |
-| Mouse buttons + scroll wheel                                  | Done   |
-| Timers (countdown/interval)                                   | Done   |
-| Spawn/despawn with native cleanup                             | Done   |
-| Parent-child entity hierarchy                                 | Done   |
-| First-person / third-person camera                            | Done   |
-| Procedural primitives (box, sphere, plane, cylinder, capsule) | Done   |
-| Free camera (debug fly camera, press 0/1 to toggle)           | Done   |
-| GameConstants (tunable config values)                         | Done   |
-| UI rendering pipeline (2D quads, alpha blending, no depth)    | Done   |
-| Text rendering (stb_truetype font atlas, R8 texture)          | Done   |
-| Debug overlay (FPS, delta time, entity count, F3 toggle)      | Done   |
-| Textures & UV mapping (glTF base color texture, stb_image)    | Done   |
-| Hot reload (game logic live-reload with scene re-init)        | Done   |
-| Physics (Jolt Physics via joltc — rigid bodies, colliders)    | Done   |
-| Fixed timestep (1/60s accumulator for physics)                | Done   |
-| Debug collider visualization (wireframe overlay, F3 toggle, per-collider color) | Done |
+| Feature                                                                         | Status |
+| ------------------------------------------------------------------------------- | ------ |
+| ECS (World, Entities, Components, Systems, Queries)                             | Done   |
+| 3D Mesh loading (glTF)                                                          | Done   |
+| Multi-entity rendering (push constants)                                         | Done   |
+| Transform component (position, rotation, scale, matrix)                         | Done   |
+| Orbit camera (keyboard + mouse look, ESC toggle)                                | Done   |
+| Keyboard input (polling)                                                        | Done   |
+| Mouse input (position, cursor lock)                                             | Done   |
+| Depth testing / back-face culling                                               | Done   |
+| Multiple dynamic lights (directional/point/spot, max 8)                         | Done   |
+| Delta time (native C++ via glfwGetTime)                                         | Done   |
+| macOS .app bundle                                                               | Done   |
+| Mouse buttons + scroll wheel                                                    | Done   |
+| Timers (countdown/interval)                                                     | Done   |
+| Spawn/despawn with native cleanup                                               | Done   |
+| Parent-child entity hierarchy                                                   | Done   |
+| First-person / third-person camera                                              | Done   |
+| Procedural primitives (box, sphere, plane, cylinder, capsule)                   | Done   |
+| Free camera (debug fly camera, press 0/1 to toggle)                             | Done   |
+| GameConstants (tunable config values)                                           | Done   |
+| UI rendering pipeline (2D quads, alpha blending, no depth)                      | Done   |
+| Text rendering (stb_truetype font atlas, R8 texture)                            | Done   |
+| Debug overlay (FPS, delta time, entity count, F3 toggle)                        | Done   |
+| Textures & UV mapping (glTF base color texture, stb_image)                      | Done   |
+| Hot reload (game logic live-reload with scene re-init)                          | Done   |
+| Physics (Jolt Physics via joltc — rigid bodies, colliders)                      | Done   |
+| Fixed timestep (1/60s accumulator for physics)                                  | Done   |
+| Debug collider visualization (wireframe overlay, F3 toggle, per-collider color) | Done   |
+| Shadows (directional, spot, point cubemap — PCF soft filtering, configurable)   | Done   |
 
 --https://bevy.org/-
 
@@ -40,7 +41,7 @@
 - [ ] **PBR materials** — Metallic/roughness workflow (base color, metallic, roughness, emissive maps)
 - [x] **Procedural primitives** — Box, sphere, plane, cylinder, capsule generated without external files
 - [x] **Multiple lights** — Point, directional, spot lights as ECS entities with position/color/intensity
-- [ ] **Shadows** — Shadow mapping (at minimum one directional light)
+- [x] **Shadows** — Shadow mapping for all light types (directional, spot, point cubemap) with PCF soft filtering and configurable resolution/bias/bounds
 - [ ] **Transparency / alpha blending** — Separate pass for transparent objects, sorted back-to-front
 - [ ] **Skybox / environment** — Cubemap skybox for background and ambient reflections
 - [ ] **MSAA** — Multi-sample anti-aliasing
@@ -145,8 +146,8 @@
 
 7. ~~Textures & UV mapping~~ ✓
 8. PBR materials
-9. Multiple lights
-10. Shadows
+9. ~~Multiple lights~~ ✓
+10. ~~Shadows~~ ✓
 11. Skybox
 12. MSAA
 

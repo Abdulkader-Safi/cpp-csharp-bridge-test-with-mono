@@ -30,6 +30,9 @@ VERT_SPV = $(SHADER_DIR)/vert.spv
 FRAG_SPV = $(SHADER_DIR)/frag.spv
 UI_VERT_SPV = $(SHADER_DIR)/ui_vert.spv
 UI_FRAG_SPV = $(SHADER_DIR)/ui_frag.spv
+SHADOW_VERT_SPV = $(SHADER_DIR)/shadow_vert.spv
+SHADOW_PT_VERT_SPV = $(SHADER_DIR)/shadow_point_vert.spv
+SHADOW_PT_FRAG_SPV = $(SHADER_DIR)/shadow_point_frag.spv
 VK_ICD = /opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json
 
 # Physics (joltc)
@@ -51,7 +54,7 @@ $(BUILD_DIR):
 
 # --- Viewer ---
 
-shaders: $(VERT_SPV) $(FRAG_SPV) $(UI_VERT_SPV) $(UI_FRAG_SPV)
+shaders: $(VERT_SPV) $(FRAG_SPV) $(UI_VERT_SPV) $(UI_FRAG_SPV) $(SHADOW_VERT_SPV) $(SHADOW_PT_VERT_SPV) $(SHADOW_PT_FRAG_SPV)
 
 $(SHADER_DIR):
 	mkdir -p $(SHADER_DIR)
@@ -66,6 +69,15 @@ $(UI_VERT_SPV): native/shaders/ui.vert | $(SHADER_DIR)
 	glslc $< -o $@
 
 $(UI_FRAG_SPV): native/shaders/ui.frag | $(SHADER_DIR)
+	glslc $< -o $@
+
+$(SHADOW_VERT_SPV): native/shaders/shadow.vert | $(SHADER_DIR)
+	glslc $< -o $@
+
+$(SHADOW_PT_VERT_SPV): native/shaders/shadow_point.vert | $(SHADER_DIR)
+	glslc $< -o $@
+
+$(SHADOW_PT_FRAG_SPV): native/shaders/shadow_point.frag | $(SHADER_DIR)
 	glslc $< -o $@
 
 $(VIEWER_DYLIB): native/renderer/renderer.cpp native/renderer/vulkan_init.cpp native/renderer/vulkan_util.cpp native/scene/mesh.cpp native/scene/entity.cpp native/scene/material.cpp native/ui/ui.cpp native/bridge.cpp native/renderer.h native/CMakeLists.txt
@@ -104,15 +116,7 @@ ENGINE_CS = managed/core/World.cs managed/core/Components.cs \
             managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 ENGINE_DLL = $(BUILD_DIR)/Engine.dll
 
-GAMELOGIC_CS = game_logic/Game.cs game_logic/GameConstants.cs \
-    game_logic/systems/InputMovementSystem.cs \
-    game_logic/systems/TimerSystem.cs \
-    game_logic/systems/PhysicsSystem.cs \
-    game_logic/systems/CameraSystems.cs \
-    game_logic/systems/LightSyncSystem.cs \
-    game_logic/systems/HierarchyTransformSystem.cs \
-    game_logic/systems/DebugSystems.cs \
-    game_logic/systems/RenderSyncSystem.cs
+GAMELOGIC_CS = $(GAMELOGIC_CS_FILES)
 GAMELOGIC_DLL = $(BUILD_DIR)/GameLogic.dll
 
 VIEWERDEV_CS = managed/runtime/Viewer.cs managed/runtime/HotReload.cs

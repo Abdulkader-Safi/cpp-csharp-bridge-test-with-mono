@@ -13,6 +13,9 @@
 #include <vector>
 
 #define MAX_LIGHTS 8
+#define MAX_SHADOW_LIGHTS 4
+#define MAX_POINT_SHADOW_LIGHTS 2
+#define SHADOW_MAP_SIZE 2048
 
 enum LightType {
   LIGHT_DIRECTIONAL = 0,
@@ -133,6 +136,49 @@ struct PushConstantData {
   glm::mat4 model;
 };
 
+struct ShadowPushConstants {
+  glm::mat4 lightViewProj;
+  glm::mat4 model;
+};
+
+struct ShadowUBO {
+  alignas(16) glm::mat4 lightSpaceMatrices[MAX_SHADOW_LIGHTS];
+  alignas(16) glm::ivec4 shadowLightIndices; // packed (x,y,z,w = indices 0-3)
+  alignas(4) int numShadowLights;
+  alignas(4) float shadowBias;
+  alignas(8) float _pad[2];
+};
+
+struct ShadowMapData {
+  VkImage image = VK_NULL_HANDLE;
+  VkDeviceMemory memory = VK_NULL_HANDLE;
+  VkImageView imageView = VK_NULL_HANDLE;
+  VkFramebuffer framebuffer = VK_NULL_HANDLE;
+};
+
+struct CubeShadowMapData {
+  VkImage image = VK_NULL_HANDLE;
+  VkDeviceMemory memory = VK_NULL_HANDLE;
+  VkImageView cubemapView = VK_NULL_HANDLE; // for sampling
+  VkImageView faceViews[6] = {};            // for rendering
+  VkFramebuffer framebuffers[6] = {};
+};
+
+struct PointShadowPushConstants {
+  glm::mat4 lightViewProj;
+  glm::mat4 model;
+  alignas(16) glm::vec4 lightPosAndFar; // xyz = light pos, w = far plane
+};
+
+struct PointShadowUBO {
+  alignas(16) glm::vec4
+      pointLightPositions[MAX_POINT_SHADOW_LIGHTS]; // xyz=pos, w=farPlane
+  alignas(16) glm::ivec4 pointShadowLightIndices;   // x,y = light indices
+  alignas(4) int numPointShadowLights;
+  alignas(4) float pointShadowBias;
+  alignas(8) float _pad[2];
+};
+
 struct MaterialData {
   VkImage textureImage = VK_NULL_HANDLE;
   VkDeviceMemory textureMemory = VK_NULL_HANDLE;
@@ -211,10 +257,14 @@ public:
   // Lighting
   void setLight(int index, int type, float posX, float posY, float posZ,
                 float dirX, float dirY, float dirZ, float r, float g, float b,
-                float intensity, float radius, float innerCone,
-                float outerCone);
+                float intensity, float radius, float innerCone, float outerCone,
+                int castShadow = 0);
   void clearLight(int index);
   void setAmbientIntensity(float intensity);
+  void setShadowMapSize(int size);
+  void setShadowBias(float bias);
+  void setPointShadowBias(float bias);
+  void setShadowBounds(float extent);
 
   // Time
   void updateTime();
@@ -284,6 +334,32 @@ private:
   std::vector<void *> lightBuffersMapped_;
   LightUBO lightData_{};
 
+  // Shadow mapping
+  uint32_t shadowMapSize_ = SHADOW_MAP_SIZE;
+  float shadowOrthoExtent_ = 12.0f;
+  bool castShadowFlags_[MAX_LIGHTS] = {};
+
+  VkRenderPass shadowRenderPass_ = VK_NULL_HANDLE;
+  VkPipeline shadowPipeline_ = VK_NULL_HANDLE;
+  VkPipelineLayout shadowPipelineLayout_ = VK_NULL_HANDLE;
+  ShadowMapData shadowMaps_[MAX_SHADOW_LIGHTS];
+  VkSampler shadowSampler_ = VK_NULL_HANDLE;
+
+  std::vector<VkBuffer> shadowBuffers_;
+  std::vector<VkDeviceMemory> shadowBuffersMemory_;
+  std::vector<void *> shadowBuffersMapped_;
+  ShadowUBO shadowData_{};
+
+  // Point light cubemap shadows
+  CubeShadowMapData cubeShadowMaps_[MAX_POINT_SHADOW_LIGHTS];
+  VkPipeline pointShadowPipeline_ = VK_NULL_HANDLE;
+  VkPipelineLayout pointShadowPipelineLayout_ = VK_NULL_HANDLE;
+
+  std::vector<VkBuffer> pointShadowBuffers_;
+  std::vector<VkDeviceMemory> pointShadowBuffersMemory_;
+  std::vector<void *> pointShadowBuffersMapped_;
+  PointShadowUBO pointShadowData_{};
+
   // Descriptors
   VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
   std::vector<VkDescriptorSet> descriptorSets_;
@@ -352,6 +428,25 @@ private:
   void createDescriptorSets();
   void createCommandBuffers();
   void createSyncObjects();
+
+  // Shadow mapping
+  void createShadowRenderPass();
+  void createShadowResources();
+  void createShadowPipeline();
+  void createShadowUBOBuffers();
+  void cleanupShadowResources();
+  void recordShadowPass(VkCommandBuffer cmd);
+  void updateShadowData(uint32_t currentImage);
+  glm::mat4 computeDirectionalLightMatrix(int lightIndex) const;
+  glm::mat4 computeSpotLightMatrix(int lightIndex) const;
+
+  // Point light cubemap shadows
+  void createCubeShadowResources();
+  void createPointShadowPipeline();
+  void createPointShadowUBOBuffers();
+  void cleanupCubeShadowResources();
+  void recordPointShadowPass(VkCommandBuffer cmd);
+  void updatePointShadowData(uint32_t currentImage);
 
   // Swapchain recreation
   void recreateSwapchain();

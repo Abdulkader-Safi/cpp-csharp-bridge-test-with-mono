@@ -33,12 +33,15 @@ $(UI_FRAG_SPV): native/shaders/ui.frag | $(SHADER_DIR)
 ```
 
 Input files in `native/shaders/`, output in `build/shaders/`:
-| Source | Output |
-|--------|--------|
-| `shader.vert` | `build/shaders/vert.spv` |
-| `shader.frag` | `build/shaders/frag.spv` |
-| `ui.vert` | `build/shaders/ui_vert.spv` |
-| `ui.frag` | `build/shaders/ui_frag.spv` |
+| Source | Output | Purpose |
+|--------|--------|---------|
+| `shader.vert` | `build/shaders/vert.spv` | 3D scene vertex shader |
+| `shader.frag` | `build/shaders/frag.spv` | 3D scene fragment shader (Blinn-Phong + shadows) |
+| `ui.vert` | `build/shaders/ui_vert.spv` | UI overlay vertex shader |
+| `ui.frag` | `build/shaders/ui_frag.spv` | UI overlay fragment shader |
+| `shadow.vert` | `build/shaders/shadow_vert.spv` | Shadow map depth-only vertex shader |
+| `shadow_point.vert` | `build/shaders/shadow_point_vert.spv` | Point light cubemap shadow vertex shader |
+| `shadow_point.frag` | `build/shaders/shadow_point_frag.spv` | Point light cubemap shadow fragment shader |
 
 ## CMake Configuration
 
