@@ -38,7 +38,7 @@ Two-folder structure separates engine from game code:
 - **`native/`** — C++ renderer, organized into subdirectories:
   - `renderer.h` — Shared VulkanRenderer class declaration
   - `bridge.cpp` — `extern "C"` wrappers for P/Invoke
-  - `renderer/` — Core Vulkan: renderer.cpp (init, cleanup, renderFrame, camera, input, time, lighting), vulkan_init.cpp (instance, device, swapchain, pipelines), vulkan_util.cpp (buffers, images, shader modules)
+  - `renderer/` — Core Vulkan: renderer.cpp (init, cleanup, renderFrame, camera, lighting, shadows), vulkan_init.cpp (instance, device, swapchain, pipelines, descriptors), vulkan_util.cpp (buffers, images, shader modules)
   - `scene/` — Scene objects: mesh.cpp (glTF loading, procedural primitives), entity.cpp (entity pool, debug entities), material.cpp (textures, samplers)
   - `ui/` — UI overlay: ui.cpp (pipeline, font atlas, text rendering)
 
@@ -48,7 +48,7 @@ Two-folder structure separates engine from game code:
 2. `native/bridge.cpp` — `extern "C"` wrapper
 3. `managed/rendering/NativeBridge.cs` — `[DllImport("renderer")]` declaration
 
-**Adding a new C# game file:** add to `game_logic/` (or `game_logic/systems/`) and `GAMELOGIC_CS_FILES` in the Makefile. Auto-included in hot reload via recursive file discovery.
+**Adding a new C# game file:** add to `game_logic/` (or `game_logic/systems/`) and `GAMELOGIC_CS_FILES` in the Makefile. `GAMELOGIC_CS` references `GAMELOGIC_CS_FILES` so only one list to maintain. Auto-included in hot reload via recursive file discovery.
 
 **Adding a new engine C# file:** add to the appropriate `managed/` subdirectory and both `MANAGED_CS` and `ENGINE_CS` in the Makefile.
 
@@ -87,11 +87,42 @@ Key details:
 
 ## Vulkan Pipelines
 
-The renderer runs three graphics pipelines within a single render pass (in draw order):
+The renderer runs five graphics pipelines across two render passes:
 
-1. **3D Scene Pipeline** — Blinn-Phong shading, depth test, back-face culling. Shaders: `shader.vert`, `shader.frag`.
-2. **Debug Wireframe Pipeline** — `VK_POLYGON_MODE_LINE`, only draws when debug overlay is enabled. Reuses 3D shaders/layout. Requires `fillModeNonSolid` device feature.
-3. **UI Overlay Pipeline** — No depth test, alpha blending. Font atlas sampler. Shaders: `ui.vert`, `ui.frag`.
+**Shadow pass** (runs first, depth-only):
+
+1. **Shadow Pipeline** — Depth-only for directional/spot lights into 2D shadow maps. Shader: `shadow.vert`. No fragment shader (automatic depth write). `VK_CULL_MODE_NONE`, depth bias enabled.
+2. **Point Shadow Pipeline** — Depth into cubemap faces (6 passes per point light). Shaders: `shadow_point.vert`, `shadow_point.frag`. Fragment writes linear distance for omnidirectional comparison.
+
+**Main pass** (color + depth):
+
+3. **3D Scene Pipeline** — Blinn-Phong shading with shadow map sampling. Shaders: `shader.vert`, `shader.frag`.
+4. **Debug Wireframe Pipeline** — `VK_POLYGON_MODE_LINE`, only draws when debug overlay is enabled. Reuses 3D shaders/layout. Requires `fillModeNonSolid` device feature.
+5. **UI Overlay Pipeline** — No depth test, alpha blending. Font atlas sampler. Shaders: `ui.vert`, `ui.frag`.
+
+## Shadow Mapping
+
+Real-time shadows for all light types with PCF soft filtering. Constants in `native/renderer.h`:
+
+- `MAX_SHADOW_LIGHTS = 4` — max directional/spot shadow casters (2D depth maps)
+- `MAX_POINT_SHADOW_LIGHTS = 2` — max point shadow casters (cubemap, 6 faces each)
+- `SHADOW_MAP_SIZE = 2048` — default resolution (configurable at runtime)
+
+Shadow-specific descriptor set bindings on the scene pipeline (set 0):
+
+- Binding 2: `ShadowUBO` (light-space matrices, indices, bias)
+- Binding 3: `sampler2D shadowMaps[4]` (directional/spot shadow maps)
+- Binding 4: `PointShadowUBO` (point light positions, far planes, bias)
+- Binding 5: `samplerCube pointShadowMaps[2]` (point cubemap shadow maps)
+
+C# runtime configuration via `NativeBridge`:
+
+- `SetShadowMapSize(int)` — recreates all shadow map resources at new resolution
+- `SetShadowBias(float)` — directional/spot bias (default 0.001)
+- `SetPointShadowBias(float)` — point light bias (default 0.002)
+- `SetShadowBounds(float)` — directional shadow ortho half-extent (default 12.0)
+
+Enable per-light via `Light.CastShadow = true` in C#.
 
 ## Hot Reload (Dev Mode)
 
@@ -104,6 +135,10 @@ The renderer runs three graphics pipelines within a single render pass (in draw 
 On save, `FileSystemWatcher` recompiles `GameLogic.dll`, calls `world.Reset()` (which removes all physics bodies, despawns entities, clears lights), then re-invokes `Game.Setup(world)` from the new assembly.
 
 Limitations: only `game_logic/` is hot-reloadable; old assemblies leak (Mono can't unload); static fields reset on reload.
+
+## IDE IntelliSense
+
+`SaFiEngine.sln`, `managed/SaFiEngine.csproj`, and `game_logic/GameLogic.csproj` exist for IDE IntelliSense only — they do NOT affect the `make` build. The Makefile compiles C# directly with `mcs`. Run `dotnet restore` once after cloning to generate project assets the language server needs. Keep `.csproj` file paths in sync with the subdirectory layout when files move.
 
 ## Mono/mcs C# Compatibility
 
