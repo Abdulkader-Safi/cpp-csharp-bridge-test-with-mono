@@ -20,7 +20,7 @@ public static class Game
         );
 
         NativeBridge.SetAmbient(0.15f);
-        NativeBridge.SetShadowBias(0.003f);
+        NativeBridge.SetShadowBias(0.0005f);
         NativeBridge.SetShadowMapSize(GameConstants.ShadowMapSize);
 
         // Ground plane (visual)

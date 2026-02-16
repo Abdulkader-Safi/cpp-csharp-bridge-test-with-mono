@@ -618,8 +618,6 @@ glm::mat4 VulkanRenderer::computeDirectionalLightMatrix(int lightIndex) const {
   glm::vec3 lightUp = glm::cross(lightRight, lightDir);
 
   // Snap center to texel grid in light space BEFORE building the matrix.
-  // This ensures the lookAt receives a grid-aligned position, making the
-  // entire shadow map perfectly stable between snap boundaries.
   float texelSize = (2.0f * radius) / static_cast<float>(shadowMapSize_);
   float cx = glm::dot(center, lightRight);
   float cy = glm::dot(center, lightUp);
@@ -628,11 +626,23 @@ glm::mat4 VulkanRenderer::computeDirectionalLightMatrix(int lightIndex) const {
   cy = glm::floor(cy / texelSize) * texelSize;
   // cz is NOT snapped — depth axis doesn't affect the texel grid
 
-  glm::vec3 snappedCenter = cx * lightRight + cy * lightUp + cz * lightDir;
-
-  // Light view matrix from snapped center
-  glm::mat4 lightView = glm::lookAt(
-      snappedCenter - lightDir * shadowOrthoExtent_, snappedCenter, up);
+  // Build view matrix directly from our pre-computed axes.
+  // Avoids glm::lookAt which internally re-normalizes vectors and can
+  // introduce sub-texel floating-point jitter that defeats the snap.
+  float zTranslation = cz - shadowOrthoExtent_;
+  glm::mat4 lightView(1.0f);
+  lightView[0][0] = lightRight.x;
+  lightView[1][0] = lightRight.y;
+  lightView[2][0] = lightRight.z;
+  lightView[3][0] = -cx;
+  lightView[0][1] = lightUp.x;
+  lightView[1][1] = lightUp.y;
+  lightView[2][1] = lightUp.z;
+  lightView[3][1] = -cy;
+  lightView[0][2] = -lightDir.x;
+  lightView[1][2] = -lightDir.y;
+  lightView[2][2] = -lightDir.z;
+  lightView[3][2] = zTranslation;
 
   // Fixed Z range covers all shadow casters
   float zNear = 0.1f;
