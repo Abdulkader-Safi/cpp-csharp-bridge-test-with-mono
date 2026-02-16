@@ -897,8 +897,8 @@ void VulkanRenderer::createShadowResources() {
   // Shadow sampler
   VkSamplerCreateInfo samplerInfo{};
   samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-  samplerInfo.magFilter = VK_FILTER_LINEAR;
-  samplerInfo.minFilter = VK_FILTER_LINEAR;
+  samplerInfo.magFilter = VK_FILTER_NEAREST;
+  samplerInfo.minFilter = VK_FILTER_NEAREST;
   samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
   samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
   samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
@@ -950,8 +950,8 @@ void VulkanRenderer::createShadowPipeline() {
   rasterizer.cullMode = VK_CULL_MODE_NONE;
   rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
   rasterizer.depthBiasEnable = VK_TRUE;
-  rasterizer.depthBiasConstantFactor = 1.0f;
-  rasterizer.depthBiasSlopeFactor = 1.0f;
+  rasterizer.depthBiasConstantFactor = 1.25f;
+  rasterizer.depthBiasSlopeFactor = 2.75f;
 
   VkPipelineMultisampleStateCreateInfo multisampling{};
   multisampling.sType =
@@ -1030,7 +1030,7 @@ void VulkanRenderer::createShadowUBOBuffers() {
                 &shadowBuffersMapped_[i]);
   }
 
-  shadowData_.shadowBias = 0.001f;
+  shadowData_.shadowBias = 0.003f;
 }
 
 void VulkanRenderer::cleanupShadowResources() {

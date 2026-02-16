@@ -586,17 +586,60 @@ glm::mat4 VulkanRenderer::computeDirectionalLightMatrix(int lightIndex) const {
     lightDir = glm::vec3(0.0f, -1.0f, 0.0f);
   lightDir = glm::normalize(lightDir);
 
-  glm::vec3 lightPos = cameraTarget_ - lightDir * shadowOrthoExtent_ * 1.5f;
+  float aspect = static_cast<float>(swapchainExtent_.width) /
+                 static_cast<float>(swapchainExtent_.height);
+  float shadowFar = shadowOrthoExtent_;
+  float nearPlane = 0.1f;
+
+  // Frustum center: midpoint along the camera view direction
+  glm::vec3 viewDir = glm::normalize(cameraTarget_ - cameraEye_);
+  glm::vec3 center = cameraEye_ + viewDir * ((nearPlane + shadowFar) * 0.5f);
+
+  // Bounding sphere radius (analytical, constant for constant camera params)
+  float halfFovTan = glm::tan(glm::radians(cameraFov_) * 0.5f);
+  float hFar = shadowFar * halfFovTan;
+  float wFar = hFar * aspect;
+  float zHalf = (shadowFar - nearPlane) * 0.5f;
+  float radius = glm::sqrt(wFar * wFar + hFar * hFar + zHalf * zHalf);
+
+  // Quantize radius to texel boundary
+  float texelsPerUnit = static_cast<float>(shadowMapSize_) / (2.0f * radius);
+  radius =
+      static_cast<float>(shadowMapSize_) / (2.0f * glm::floor(texelsPerUnit));
 
   // Up vector fallback when direction is near-vertical
   glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
   if (glm::abs(glm::dot(lightDir, up)) > 0.99f)
     up = glm::vec3(0.0f, 0.0f, 1.0f);
 
-  glm::mat4 lightView = glm::lookAt(lightPos, cameraTarget_, up);
+  // Build a stable light-space coordinate frame from the constant light
+  // direction. These vectors are the same every frame (no numerical jitter).
+  glm::vec3 lightRight = glm::normalize(glm::cross(lightDir, up));
+  glm::vec3 lightUp = glm::cross(lightRight, lightDir);
+
+  // Snap center to texel grid in light space BEFORE building the matrix.
+  // This ensures the lookAt receives a grid-aligned position, making the
+  // entire shadow map perfectly stable between snap boundaries.
+  float texelSize = (2.0f * radius) / static_cast<float>(shadowMapSize_);
+  float cx = glm::dot(center, lightRight);
+  float cy = glm::dot(center, lightUp);
+  float cz = glm::dot(center, lightDir);
+  cx = glm::floor(cx / texelSize) * texelSize;
+  cy = glm::floor(cy / texelSize) * texelSize;
+  // cz is NOT snapped — depth axis doesn't affect the texel grid
+
+  glm::vec3 snappedCenter = cx * lightRight + cy * lightUp + cz * lightDir;
+
+  // Light view matrix from snapped center
+  glm::mat4 lightView = glm::lookAt(
+      snappedCenter - lightDir * shadowOrthoExtent_, snappedCenter, up);
+
+  // Fixed Z range covers all shadow casters
+  float zNear = 0.1f;
+  float zFar = shadowOrthoExtent_ * 4.0f;
+
   glm::mat4 lightProj =
-      glm::ortho(-shadowOrthoExtent_, shadowOrthoExtent_, -shadowOrthoExtent_,
-                 shadowOrthoExtent_, 0.1f, shadowOrthoExtent_ * 4.0f);
+      glm::ortho(-radius, radius, -radius, radius, zNear, zFar);
   lightProj[1][1] *= -1; // Vulkan Y-flip
 
   return lightProj * lightView;

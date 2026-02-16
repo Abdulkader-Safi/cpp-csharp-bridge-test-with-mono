@@ -12,7 +12,7 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - **Multi-Entity Rendering** — Spawn multiple entities with independent transforms using per-entity push constants
 - **Procedural Primitives** — Generate box, sphere, plane, cylinder, and capsule meshes without external files
 - **Dynamic Lighting** — Up to 8 simultaneous lights (directional, point, spot) with Blinn-Phong shading
-- **Shadow Mapping** — Real-time shadows for all light types: directional (orthographic depth map), spot (perspective depth map), and point (cubemap, 6-pass). PCF soft filtering, configurable resolution/bias/bounds from C#. Max 4 directional/spot + 2 point shadow casters
+- **Shadow Mapping** — Real-time shadows for all light types: directional (orthographic depth map), spot (perspective depth map), and point (cubemap, 6-pass). 5x5 PCF soft filtering, stable frustum fitting (no shimmering), configurable resolution/bias/bounds from C#. Max 4 directional/spot + 2 point shadow casters
 - **Textures** — Image-based texturing with stb_image loading and Vulkan sampler support
 - **Camera System** — Orbit (third-person), first-person, and free debug fly camera with mouse look, zoom, and mode switching
 - **Keyboard & Mouse Input** — WASD/arrow key movement, mouse look, scroll wheel zoom, mouse buttons, cursor lock toggle

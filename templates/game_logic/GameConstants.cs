@@ -6,6 +6,8 @@ namespace ECS
         public static float FreeCamSensitivity = 0.15f;
         public static float FreeCamSpeed = 5f;
 
-        public const int GLFW_KEY_F3 = 292;
+        public const int ShadowMapSize = 4096;
+
+        public const int KEY_F3 = 292;
     }
 }

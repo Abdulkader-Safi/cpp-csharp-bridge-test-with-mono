@@ -122,9 +122,9 @@ Shadow-specific descriptor set bindings on the scene pipeline (set 0):
 C# runtime configuration via `NativeBridge`:
 
 - `SetShadowMapSize(int)` — recreates all shadow map resources at new resolution
-- `SetShadowBias(float)` — directional/spot bias (default 0.001)
+- `SetShadowBias(float)` — directional/spot bias (default 0.003)
 - `SetPointShadowBias(float)` — point light bias (default 0.002)
-- `SetShadowBounds(float)` — directional shadow ortho half-extent (default 12.0)
+- `SetShadowBounds(float)` — directional shadow ortho half-extent (default 25.0)
 
 Enable per-light via `Light.CastShadow = true` in C#.
 

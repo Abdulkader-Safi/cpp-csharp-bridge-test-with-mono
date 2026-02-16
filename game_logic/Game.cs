@@ -38,6 +38,8 @@ public static class Game
         );
 
         NativeBridge.SetAmbient(0.15f);
+        NativeBridge.SetShadowBias(0.0001f);
+        NativeBridge.SetShadowMapSize(GameConstants.ShadowMapSize);
 
         // --- Procedural primitives showcase ---
         int groundMesh = NativeBridge.CreatePlaneMesh(25f, 25f, new Color(0.3f, 0.3f, 0.3f));
@@ -45,15 +47,19 @@ public static class Game
 
         int boxMesh = NativeBridge.CreateBoxMesh(1f, 1f, 1f, new Color(0.8f, 0.2f, 0.2f));
         world.SpawnMeshEntity(boxMesh, new Transform { Position = new Vec3(-4f, -0.5f, 0f) });
+        world.SpawnMeshEntity(boxMesh, new Transform { Position = new Vec3(-4f, -0.5f, 4f) });
 
         int sphereMesh = NativeBridge.CreateSphereMesh(0.5f, 32, 16, new Color(0.2f, 0.8f, 0.2f));
         world.SpawnMeshEntity(sphereMesh, new Transform { Position = new Vec3(-6f, -0.5f, 0f) });
+        world.SpawnMeshEntity(sphereMesh, new Transform { Position = new Vec3(-6f, -0.5f, 4f) });
 
         int cylMesh = NativeBridge.CreateCylinderMesh(0.4f, 1f, 32, new Color(0.2f, 0.2f, 0.8f));
         world.SpawnMeshEntity(cylMesh, new Transform { Position = new Vec3(-8f, -0.5f, 0f) });
+        world.SpawnMeshEntity(cylMesh, new Transform { Position = new Vec3(-8f, -0.5f, 4f) });
 
         int capMesh = NativeBridge.CreateCapsuleMesh(0.3f, 0.6f, 32, 16, new Color(0.9f, 0.8f, 0.2f));
         world.SpawnMeshEntity(capMesh, new Transform { Position = new Vec3(-10f, -0.5f, 0f) });
+        world.SpawnMeshEntity(capMesh, new Transform { Position = new Vec3(-10f, -0.5f, 4f) });
 
         // --- Physics demo entities ---
 

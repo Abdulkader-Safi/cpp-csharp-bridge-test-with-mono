@@ -7,7 +7,7 @@ The engine provides keyboard and mouse input through GLFW, exposed to C# via `Na
 Poll individual keys each frame:
 
 ```csharp
-if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_W))
+if (NativeBridge.IsKeyPressed(NativeBridge.KEY_W))
 {
     // W is held down
 }
@@ -15,16 +15,16 @@ if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_W))
 
 ### Available Key Constants
 
-| Constant                      | Key                          |
-| ----------------------------- | ---------------------------- |
-| `GLFW_KEY_W/A/S/D`            | WASD movement                |
-| `GLFW_KEY_Q/E`                | Camera yaw                   |
-| `GLFW_KEY_R/F`                | Camera pitch                 |
-| `GLFW_KEY_ESCAPE`             | Toggle cursor lock           |
-| `GLFW_KEY_TAB`                | Toggle camera mode (FP/TP)   |
-| `GLFW_KEY_0`                  | Activate free camera (debug) |
-| `GLFW_KEY_1`                  | Deactivate free camera       |
-| `GLFW_KEY_UP/DOWN/LEFT/RIGHT` | Arrow keys                   |
+| Constant                 | Key                          |
+| ------------------------ | ---------------------------- |
+| `KEY_W/A/S/D`            | WASD movement                |
+| `KEY_Q/E`                | Camera yaw                   |
+| `KEY_R/F`                | Camera pitch                 |
+| `KEY_ESCAPE`             | Toggle cursor lock           |
+| `KEY_TAB`                | Toggle camera mode (FP/TP)   |
+| `KEY_0`                  | Activate free camera (debug) |
+| `KEY_1`                  | Deactivate free camera       |
+| `KEY_UP/DOWN/LEFT/RIGHT` | Arrow keys                   |
 
 For other keys, pass the [GLFW key code](https://www.glfw.org/docs/latest/group__keys.html) integer directly.
 
@@ -104,9 +104,9 @@ public static void InputMovementSystem(World world)
         var tr = world.GetComponent<Transform>(e);
         float moveStep = mov.Speed * world.DeltaTime;
 
-        if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_A))
+        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_A))
             tr.RotY -= moveStep;
-        if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_D))
+        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_D))
             tr.RotY += moveStep;
     }
 }

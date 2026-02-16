@@ -17,7 +17,7 @@ namespace ECS
         public static void FreeCameraSystem(World world)
         {
             // Key 0: activate free camera (edge-detected)
-            bool key0 = NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_0);
+            bool key0 = NativeBridge.IsKeyPressed(NativeBridge.KEY_0);
             if (key0 && !FreeCameraState.WasKey0Pressed && GameConstants.Debug)
             {
                 FreeCameraState.IsActive = true;
@@ -26,7 +26,7 @@ namespace ECS
             FreeCameraState.WasKey0Pressed = key0;
 
             // Key 1: deactivate free camera (edge-detected)
-            bool key1 = NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_1);
+            bool key1 = NativeBridge.IsKeyPressed(NativeBridge.KEY_1);
             if (key1 && !FreeCameraState.WasKey1Pressed)
             {
                 if (FreeCameraState.IsActive)
@@ -49,7 +49,7 @@ namespace ECS
             float dt = world.DeltaTime;
 
             // ESC toggle cursor lock (edge-detected, reuse entity camera's _WasEscPressed for state)
-            bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_ESCAPE);
+            bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_ESCAPE);
             List<int> cameraEntities = world.Query(typeof(Camera));
             foreach (int e in cameraEntities)
             {
@@ -104,33 +104,33 @@ namespace ECS
             float speed = GameConstants.FreeCamSpeed * dt;
 
             // WASD movement
-            if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_W))
+            if (NativeBridge.IsKeyPressed(NativeBridge.KEY_W))
             {
                 FreeCameraState.Position.X += fwdX * speed;
                 FreeCameraState.Position.Y += fwdY * speed;
                 FreeCameraState.Position.Z += fwdZ * speed;
             }
-            if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_S))
+            if (NativeBridge.IsKeyPressed(NativeBridge.KEY_S))
             {
                 FreeCameraState.Position.X -= fwdX * speed;
                 FreeCameraState.Position.Y -= fwdY * speed;
                 FreeCameraState.Position.Z -= fwdZ * speed;
             }
-            if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_A))
+            if (NativeBridge.IsKeyPressed(NativeBridge.KEY_A))
             {
                 FreeCameraState.Position.X -= rightX * speed;
                 FreeCameraState.Position.Z -= rightZ * speed;
             }
-            if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_D))
+            if (NativeBridge.IsKeyPressed(NativeBridge.KEY_D))
             {
                 FreeCameraState.Position.X += rightX * speed;
                 FreeCameraState.Position.Z += rightZ * speed;
             }
 
             // Q down, E up
-            if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_Q))
+            if (NativeBridge.IsKeyPressed(NativeBridge.KEY_Q))
                 FreeCameraState.Position.Y -= speed;
-            if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_E))
+            if (NativeBridge.IsKeyPressed(NativeBridge.KEY_E))
                 FreeCameraState.Position.Y += speed;
 
             // Set camera: look-at = position + forward direction
@@ -151,7 +151,7 @@ namespace ECS
                 var tr = world.GetComponent<Transform>(e);
 
                 // ESC toggle cursor lock (edge-detected)
-                bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_ESCAPE);
+                bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_ESCAPE);
                 if (escPressed && !cam._WasEscPressed)
                 {
                     bool locked = NativeBridge.IsCursorLocked();
@@ -161,7 +161,7 @@ namespace ECS
                 cam._WasEscPressed = escPressed;
 
                 // TAB toggle camera mode (edge-detected)
-                bool tabPressed = NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_TAB);
+                bool tabPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_TAB);
                 if (tabPressed && !cam._WasModeTogglePressed)
                 {
                     cam.Mode = (cam.Mode == CameraMode.ThirdPerson) ? CameraMode.FirstPerson : CameraMode.ThirdPerson;
@@ -194,13 +194,13 @@ namespace ECS
 
                 // Q/E orbit yaw, R/F orbit pitch (always works)
                 float lookStep = cam.LookSpeed * world.DeltaTime;
-                if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_Q))
+                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_Q))
                     cam.Yaw -= lookStep;
-                if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_E))
+                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_E))
                     cam.Yaw += lookStep;
-                if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_R))
+                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_R))
                     cam.Pitch += lookStep;
-                if (NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_F))
+                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_F))
                     cam.Pitch -= lookStep;
 
                 cam.Pitch = ClampPitch(cam.Pitch);

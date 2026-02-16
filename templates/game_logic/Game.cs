@@ -20,7 +20,8 @@ public static class Game
         );
 
         NativeBridge.SetAmbient(0.15f);
-        NativeBridge.SetShadowBias(0.005f);
+        NativeBridge.SetShadowBias(0.003f);
+        NativeBridge.SetShadowMapSize(GameConstants.ShadowMapSize);
 
         // Ground plane (visual)
         int groundMesh = NativeBridge.CreatePlaneMesh(25f, 25f, new Color(0.3f, 0.3f, 0.3f));

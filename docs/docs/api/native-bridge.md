@@ -93,7 +93,7 @@ Sets the view and projection matrices. If never called, defaults to eye `(0,0,3)
 ## Input
 
 ```csharp
-bool pressed = NativeBridge.IsKeyPressed(NativeBridge.GLFW_KEY_W);
+bool pressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_W);
 ```
 
 See [Input](../features/input.md) for the full list of key constants.

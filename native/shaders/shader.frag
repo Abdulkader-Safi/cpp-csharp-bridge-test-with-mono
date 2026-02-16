@@ -61,16 +61,16 @@ float calcShadow(int shadowIdx, vec3 fragPos) {
     if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0)
         return 0.0;
 
-    // PCF 3x3 soft shadow filtering
+    // PCF 5x5 soft shadow filtering
     float shadow = 0.0;
     vec2 texelSize = 1.0 / textureSize(shadowMaps[shadowIdx], 0);
-    for (int x = -1; x <= 1; x++) {
-        for (int y = -1; y <= 1; y++) {
+    for (int x = -2; x <= 2; x++) {
+        for (int y = -2; y <= 2; y++) {
             float closest = texture(shadowMaps[shadowIdx], proj.xy + vec2(x, y) * texelSize).r;
             shadow += (proj.z - sd.shadowBias > closest) ? 1.0 : 0.0;
         }
     }
-    return shadow / 9.0;
+    return shadow / 25.0;
 }
 
 const vec3 pointShadowOffsets[20] = vec3[](

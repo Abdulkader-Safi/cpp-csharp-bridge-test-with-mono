@@ -8,7 +8,7 @@ namespace ECS
 
         public static void DebugOverlaySystem(World world)
         {
-            bool f3 = NativeBridge.IsKeyPressed(GameConstants.GLFW_KEY_F3);
+            bool f3 = NativeBridge.IsKeyPressed(GameConstants.KEY_F3);
             if (f3 && !wasF3Pressed_)
             {
                 GameConstants.Debug = !GameConstants.Debug;

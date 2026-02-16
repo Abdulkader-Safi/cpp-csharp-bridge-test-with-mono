@@ -8,22 +8,22 @@ namespace ECS
         const string LIB = "renderer";
 
         // GLFW key codes
-        public const int GLFW_KEY_RIGHT = 262;
-        public const int GLFW_KEY_LEFT = 263;
-        public const int GLFW_KEY_DOWN = 264;
-        public const int GLFW_KEY_UP = 265;
-        public const int GLFW_KEY_W = 87;
-        public const int GLFW_KEY_A = 65;
-        public const int GLFW_KEY_S = 83;
-        public const int GLFW_KEY_D = 68;
-        public const int GLFW_KEY_Q = 81;
-        public const int GLFW_KEY_E = 69;
-        public const int GLFW_KEY_R = 82;
-        public const int GLFW_KEY_F = 70;
-        public const int GLFW_KEY_ESCAPE = 256;
-        public const int GLFW_KEY_TAB = 258;
-        public const int GLFW_KEY_0 = 48;
-        public const int GLFW_KEY_1 = 49;
+        public const int KEY_RIGHT = 262;
+        public const int KEY_LEFT = 263;
+        public const int KEY_DOWN = 264;
+        public const int KEY_UP = 265;
+        public const int KEY_W = 87;
+        public const int KEY_A = 65;
+        public const int KEY_S = 83;
+        public const int KEY_D = 68;
+        public const int KEY_Q = 81;
+        public const int KEY_E = 69;
+        public const int KEY_R = 82;
+        public const int KEY_F = 70;
+        public const int KEY_ESCAPE = 256;
+        public const int KEY_TAB = 258;
+        public const int KEY_0 = 48;
+        public const int KEY_1 = 49;
 
         // GLFW mouse button codes
         public const int GLFW_MOUSE_BUTTON_LEFT = 0;

@@ -336,7 +336,7 @@ private:
 
   // Shadow mapping
   uint32_t shadowMapSize_ = SHADOW_MAP_SIZE;
-  float shadowOrthoExtent_ = 12.0f;
+  float shadowOrthoExtent_ = 25.0f;
   bool castShadowFlags_[MAX_LIGHTS] = {};
 
   VkRenderPass shadowRenderPass_ = VK_NULL_HANDLE;

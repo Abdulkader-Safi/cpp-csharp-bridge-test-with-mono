@@ -78,7 +78,7 @@ Higher values produce sharper shadows but use more VRAM. The resolution applies 
 Controls the depth offset to prevent shadow acne (dark striping on lit surfaces):
 
 ```csharp
-NativeBridge.SetShadowBias(0.001f);       // directional/spot (default: 0.001)
+NativeBridge.SetShadowBias(0.003f);       // directional/spot (default: 0.003)
 NativeBridge.SetPointShadowBias(0.002f);   // point lights (default: 0.002)
 ```
 
@@ -90,10 +90,10 @@ NativeBridge.SetPointShadowBias(0.002f);   // point lights (default: 0.002)
 Controls how large an area the directional light shadow covers:
 
 ```csharp
-NativeBridge.SetShadowBounds(12f);  // default: 12.0 (covers 24x24 unit area)
+NativeBridge.SetShadowBounds(25f);  // default: 25.0 (covers 50x50 unit area)
 ```
 
-Smaller values give higher shadow detail but cover less of the scene. The shadow frustum is centered on the camera target.
+Smaller values give higher shadow detail but cover less of the scene. The directional shadow frustum follows the camera using a stable frustum-fitting algorithm that snaps the shadow center to the texel grid in light space, preventing shadow shimmering when the camera moves.
 
 ## How It Works
 
@@ -102,7 +102,7 @@ Smaller values give higher shadow detail but cover less of the scene. The shadow
 1. A depth-only render pass renders the scene from the light's perspective into a 2D depth texture
 2. Directional lights use an orthographic projection; spot lights use a perspective projection matching the cone angle
 3. The main fragment shader samples the shadow map and compares fragment depth to determine if the pixel is in shadow
-4. A 3x3 PCF (Percentage Closer Filtering) kernel samples 9 neighboring texels for soft shadow edges
+4. A 5x5 PCF (Percentage Closer Filtering) kernel samples 25 neighboring texels for soft shadow edges
 
 ### Point Light Shadows
 
@@ -122,6 +122,6 @@ Smaller values give higher shadow detail but cover less of the scene. The shadow
 | Method                                   | Default | Description                          |
 | ---------------------------------------- | ------- | ------------------------------------ |
 | `NativeBridge.SetShadowMapSize(int)`     | `2048`  | Shadow map resolution (all types)    |
-| `NativeBridge.SetShadowBias(float)`      | `0.001` | Directional/spot shadow bias         |
+| `NativeBridge.SetShadowBias(float)`      | `0.003` | Directional/spot shadow bias         |
 | `NativeBridge.SetPointShadowBias(float)` | `0.002` | Point shadow bias                    |
-| `NativeBridge.SetShadowBounds(float)`    | `12.0`  | Directional shadow ortho half-extent |
+| `NativeBridge.SetShadowBounds(float)`    | `25.0`  | Directional shadow ortho half-extent |
