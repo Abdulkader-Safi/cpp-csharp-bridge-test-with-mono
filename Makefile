@@ -135,6 +135,28 @@ dev: shaders $(VIEWER_DYLIB) $(PHYSICS_DYLIB) $(ENGINE_DLL) $(GAMELOGIC_DLL) $(V
 	DYLD_LIBRARY_PATH=$(BUILD_DIR):/opt/homebrew/lib VK_ICD_FILENAMES=$(VK_ICD) \
 		MONO_PATH=$(BUILD_DIR) mono $(VIEWERDEV_EXE)
 
+# --- CLI install ---
+
+SAFI_HOME = $(HOME)/.safi-engine
+
+install: shaders $(VIEWER_DYLIB) $(PHYSICS_DYLIB) $(ENGINE_DLL)
+	@echo "Installing SaFi Engine to $(SAFI_HOME)..."
+	rm -rf $(SAFI_HOME)
+	mkdir -p $(SAFI_HOME)/bin $(SAFI_HOME)/lib $(SAFI_HOME)/shaders \
+		$(SAFI_HOME)/assets/fonts $(SAFI_HOME)/templates
+	cp cli/safi $(SAFI_HOME)/bin/safi && chmod +x $(SAFI_HOME)/bin/safi
+	cp $(ENGINE_DLL) $(VIEWER_DYLIB) $(PHYSICS_DYLIB) $(SAFI_HOME)/lib/
+	cp $(SHADER_DIR)/*.spv $(SAFI_HOME)/shaders/
+	@if [ -f assets/fonts/RobotoMono-Regular.ttf ]; then \
+		cp assets/fonts/RobotoMono-Regular.ttf $(SAFI_HOME)/assets/fonts/; \
+	fi
+	cp managed/runtime/Viewer.cs managed/runtime/HotReload.cs $(SAFI_HOME)/templates/
+	cp -r templates/game_logic $(SAFI_HOME)/templates/
+	echo "0.1.0" > $(SAFI_HOME)/version
+	mkdir -p /usr/local/bin
+	ln -sf $(SAFI_HOME)/bin/safi /usr/local/bin/safi
+	@echo "SaFi Engine installed! Run 'safi help' to get started."
+
 # --- Shared ---
 
 clean:
@@ -151,6 +173,7 @@ help:
 	@echo "  app          Build macOS .app bundle (requires Mono installed)"
 	@echo "  shaders      Compile GLSL shaders to SPIR-V"
 	@echo "  clean        Remove build artifacts"
+	@echo "  install      Build engine and install safi CLI to ~/.safi-engine/"
 	@echo "  help         Show this help message"
 
-.PHONY: all run clean help shaders viewer app dev
+.PHONY: all run clean help shaders viewer app dev install

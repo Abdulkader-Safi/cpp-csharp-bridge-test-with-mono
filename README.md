@@ -23,6 +23,7 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - **Runtime Spawn/Despawn** — Create and destroy entities at runtime with automatic native resource cleanup
 - **Physics** — Jolt Physics integration via [joltc](https://github.com/amerkoleci/joltc) C API. Rigid body dynamics (static/kinematic/dynamic), collider shapes (box, sphere, capsule, cylinder, plane), gravity, friction, restitution, and damping. Fixed timestep (1/60s) with accumulator pattern
 - **Hot Reload** — `make dev` watches `game_logic/` and live-reloads on save without restarting. Editing any file re-runs `Game.Setup`, so scene changes (new entities, lights, system registration) take effect immediately
+- **CLI Tool (`safi`)** — Install the engine once, then scaffold standalone game projects with `safi new`. Each project contains only game code — `safi run`, `safi dev`, and `safi build` compile against the installed engine
 - **macOS App Bundle** — Packageable as a standalone `.app` with embedded runtime and assets
 
 ## Quick Start
@@ -35,7 +36,29 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - [GLFW](https://www.glfw.org/) and [GLM](https://github.com/g-truc/glm) — `brew install glfw glm`
 - **glslc** (SPIR-V shader compiler, included with Vulkan SDK)
 
-### Installation
+### Option A: Create a Game Project (Recommended)
+
+Install the engine once, then create standalone game projects:
+
+```sh
+git clone --recursive https://github.com/Abdulkader-Safi/Safi-ECS-Game-Engine.git
+cd Safi-ECS-Game-Engine
+make install          # Builds engine, installs to ~/.safi-engine/, adds safi to PATH
+```
+
+Then create and run a game from anywhere:
+
+```sh
+safi new my-game
+cd my-game
+safi run              # Compile and run
+safi dev              # Hot reload mode
+safi build            # macOS .app bundle
+```
+
+### Option B: Develop in the Engine Repo
+
+For working on the engine itself or running the built-in demo:
 
 ```sh
 git clone --recursive https://github.com/Abdulkader-Safi/Safi-ECS-Game-Engine.git
@@ -47,8 +70,6 @@ If you already cloned without `--recursive`, fetch the submodules separately:
 ```sh
 git submodule update --init --recursive
 ```
-
-### Build & Run
 
 ```sh
 make run
@@ -127,15 +148,28 @@ The repo includes `SaFiEngine.sln` and `.csproj` files for C# IntelliSense (auto
 
 ## Make Targets
 
-| Target         | Description                                        |
-| -------------- | -------------------------------------------------- |
-| `make run`     | Build everything and run the viewer                |
-| `make dev`     | Build and run with hot reload                      |
-| `make viewer`  | Build shaders + C++ dylib + physics dylib + C# exe |
-| `make app`     | Build macOS `.app` bundle                          |
-| `make shaders` | Compile GLSL shaders to SPIR-V only                |
-| `make clean`   | Remove all build artifacts                         |
-| `make help`    | Show available targets                             |
+| Target         | Description                                             |
+| -------------- | ------------------------------------------------------- |
+| `make run`     | Build everything and run the viewer                     |
+| `make dev`     | Build and run with hot reload                           |
+| `make viewer`  | Build shaders + C++ dylib + physics dylib + C# exe      |
+| `make app`     | Build macOS `.app` bundle                               |
+| `make shaders` | Compile GLSL shaders to SPIR-V only                     |
+| `make install` | Build engine and install `safi` CLI to `~/.safi-engine` |
+| `make clean`   | Remove all build artifacts                              |
+| `make help`    | Show available targets                                  |
+
+## CLI Commands (`safi`)
+
+| Command           | Description                                       |
+| ----------------- | ------------------------------------------------- |
+| `safi install`    | Build engine and install (same as `make install`) |
+| `safi new <name>` | Scaffold a new game project                       |
+| `safi run`        | Compile and run the game                          |
+| `safi dev`        | Hot reload mode                                   |
+| `safi build`      | Build macOS `.app` bundle                         |
+| `safi clean`      | Remove `build/`                                   |
+| `safi help`       | Show available commands                           |
 
 ## Project Structure
 
@@ -198,6 +232,10 @@ The repo includes `SaFiEngine.sln` and `.csproj` files for C# IntelliSense (auto
 │       ├── HierarchyTransformSystem.cs
 │       ├── DebugSystems.cs
 │       └── RenderSyncSystem.cs
+├── cli/
+│   └── safi                             # CLI script (safi new/run/dev/build)
+├── templates/                           # Starter files for safi new
+│   └── game_logic/                      #   Game.cs, GameConstants.cs, systems/
 ├── assets/
 │   └── fonts/
 │       └── RobotoMono-Regular.ttf       # Monospace font for debug overlay
