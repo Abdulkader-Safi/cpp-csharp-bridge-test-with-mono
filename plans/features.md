@@ -30,6 +30,7 @@
 | Fixed timestep (1/60s accumulator for physics)                                  | Done   |
 | Debug collider visualization (wireframe overlay, F3 toggle, per-collider color) | Done   |
 | Shadows (directional, spot, point cubemap — PCF soft filtering, configurable)   | Done   |
+| CLI tool (`safi` — project scaffolding, build, run, dev, app bundle)            | Done   |
 
 --https://bevy.org/-
 
@@ -124,7 +125,12 @@
 - [ ] **Component callbacks** — Run code when components are added/removed
 - [ ] **Entity tags / layers** — Categorize entities (Player, Enemy, Projectile) for filtered queries
 
-### 13. Cross-Platform (Bevy ships with this)
+### 13. Tooling
+
+- [x] **CLI (`safi`)** — `safi new` scaffolds standalone game projects, `safi run/dev/build` compile against installed engine via symlinks
+- [x] **Project templates** — Starter `game_logic/` with all 8 systems, minimal scene (sun, ground, box with camera)
+
+### 14. Cross-Platform (Bevy ships with this)
 
 - [ ] **Windows / Linux builds** — Currently macOS only
 - [ ] **Web export** — Emscripten + WebGPU/WebGL

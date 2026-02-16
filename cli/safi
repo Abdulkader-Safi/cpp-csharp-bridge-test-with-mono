@@ -1,0 +1,349 @@
+#!/bin/bash
+set -e
+
+SAFI_VERSION="0.1.0"
+SAFI_HOME="$HOME/.safi-engine"
+VK_ICD="/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json"
+
+# --- Helpers ---
+
+red()    { printf '\033[0;31m%s\033[0m\n' "$*"; }
+green()  { printf '\033[0;32m%s\033[0m\n' "$*"; }
+yellow() { printf '\033[0;33m%s\033[0m\n' "$*"; }
+cyan()   { printf '\033[0;36m%s\033[0m\n' "$*"; }
+
+die() { red "Error: $*" >&2; exit 1; }
+
+check_deps() {
+    command -v mono  >/dev/null 2>&1 || die "mono not found. Install Mono: brew install mono"
+    command -v mcs   >/dev/null 2>&1 || die "mcs not found. Install Mono: brew install mono"
+}
+
+check_engine() {
+    [ -f "$SAFI_HOME/lib/Engine.dll" ] || die "Engine not installed. Run 'safi install' from the engine repo."
+}
+
+check_project() {
+    [ -f ".safi" ] || die "Not a safi project (no .safi file). Run 'safi new <name>' to create one."
+}
+
+check_version() {
+    if [ -f ".safi" ] && [ -f "$SAFI_HOME/version" ]; then
+        local proj_ver installed_ver
+        proj_ver=$(grep '^engine_version=' .safi | cut -d= -f2)
+        installed_ver=$(cat "$SAFI_HOME/version")
+        if [ -n "$proj_ver" ] && [ "$proj_ver" != "$installed_ver" ]; then
+            yellow "Warning: Project was created with engine v${proj_ver}, installed engine is v${installed_ver}"
+        fi
+    fi
+}
+
+setup_symlinks() {
+    mkdir -p build/shaders
+    mkdir -p assets/fonts
+
+    # Engine libraries
+    ln -sf "$SAFI_HOME/lib/Engine.dll"          build/Engine.dll
+    ln -sf "$SAFI_HOME/lib/librenderer.dylib"   build/librenderer.dylib
+    ln -sf "$SAFI_HOME/lib/libjoltc.dylib"      build/libjoltc.dylib
+
+    # Shaders
+    for spv in "$SAFI_HOME/shaders/"*.spv; do
+        ln -sf "$spv" "build/shaders/$(basename "$spv")"
+    done
+
+    # Font
+    ln -sf "$SAFI_HOME/assets/fonts/RobotoMono-Regular.ttf" assets/fonts/RobotoMono-Regular.ttf
+}
+
+collect_sources() {
+    find game_logic -name '*.cs' -type f | sort
+}
+
+# --- Commands ---
+
+cmd_install() {
+    # Must be run from the engine repo root
+    [ -f "Makefile" ] && [ -d "managed" ] && [ -d "native" ] || \
+        die "Run 'safi install' from the engine repository root."
+
+    cyan "Building engine..."
+    make shaders
+    make "build/librenderer.dylib"
+    make "build/libjoltc.dylib"
+
+    # Build Engine.dll (library only — no Viewer, no game logic)
+    local engine_cs="managed/core/World.cs managed/core/Components.cs \
+        managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
+        managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs"
+    mkdir -p build
+    mcs -target:library -out:build/Engine.dll $engine_cs
+
+    cyan "Installing to $SAFI_HOME..."
+    rm -rf "$SAFI_HOME"
+    mkdir -p "$SAFI_HOME"/{bin,lib,shaders,assets/fonts,templates}
+
+    # CLI script
+    cp "cli/safi" "$SAFI_HOME/bin/safi"
+    chmod +x "$SAFI_HOME/bin/safi"
+
+    # Engine libraries
+    cp build/Engine.dll          "$SAFI_HOME/lib/"
+    cp build/librenderer.dylib   "$SAFI_HOME/lib/"
+    cp build/libjoltc.dylib      "$SAFI_HOME/lib/"
+
+    # Shaders
+    cp build/shaders/*.spv       "$SAFI_HOME/shaders/"
+
+    # Font
+    if [ -f "assets/fonts/RobotoMono-Regular.ttf" ]; then
+        cp "assets/fonts/RobotoMono-Regular.ttf" "$SAFI_HOME/assets/fonts/"
+    else
+        yellow "Warning: Font file not found, debug overlay will use placeholder"
+    fi
+
+    # Templates (Viewer.cs, HotReload.cs, starter game_logic)
+    cp managed/runtime/Viewer.cs    "$SAFI_HOME/templates/"
+    cp managed/runtime/HotReload.cs "$SAFI_HOME/templates/"
+    cp -r templates/game_logic      "$SAFI_HOME/templates/"
+
+    # Version marker
+    echo "$SAFI_VERSION" > "$SAFI_HOME/version"
+
+    # Symlink to /usr/local/bin
+    mkdir -p /usr/local/bin
+    ln -sf "$SAFI_HOME/bin/safi" /usr/local/bin/safi
+
+    green "Engine v${SAFI_VERSION} installed successfully!"
+    echo "  Engine home: $SAFI_HOME"
+    echo "  CLI:         /usr/local/bin/safi"
+}
+
+cmd_new() {
+    local name="$1"
+    [ -n "$name" ] || die "Usage: safi new <project-name>"
+    [ ! -e "$name" ] || die "'$name' already exists"
+
+    check_engine
+
+    cyan "Creating project '$name'..."
+    mkdir -p "$name"
+
+    # Copy template game_logic
+    cp -r "$SAFI_HOME/templates/game_logic" "$name/game_logic"
+
+    # Create directories
+    mkdir -p "$name/models"
+    mkdir -p "$name/assets"
+
+    # Project marker
+    cat > "$name/.safi" <<EOF
+project_name=$name
+engine_version=$(cat "$SAFI_HOME/version")
+EOF
+
+    # .gitignore
+    cat > "$name/.gitignore" <<'EOF'
+build/
+*.exe
+*.dll
+*.dylib
+.DS_Store
+assets/fonts/
+EOF
+
+    # GameLogic.csproj for IDE IntelliSense
+    cat > "$name/GameLogic.csproj" <<'EOF'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ECS</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Engine">
+      <HintPath>build/Engine.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
+EOF
+
+    green "Project '$name' created!"
+    echo ""
+    echo "  cd $name"
+    echo "  safi run     # Build and run"
+    echo "  safi dev     # Hot reload mode"
+}
+
+cmd_run() {
+    check_deps
+    check_engine
+    check_project
+    check_version
+
+    setup_symlinks
+
+    local sources
+    sources=$(collect_sources)
+    [ -n "$sources" ] || die "No .cs files found in game_logic/"
+
+    cyan "Compiling..."
+    mcs -out:build/Game.exe \
+        "$SAFI_HOME/templates/Viewer.cs" \
+        $sources \
+        -r:build/Engine.dll \
+    || die "Compilation failed"
+
+    cyan "Running..."
+    DYLD_LIBRARY_PATH="build:/opt/homebrew/lib" \
+    VK_ICD_FILENAMES="$VK_ICD" \
+        mono build/Game.exe
+}
+
+cmd_dev() {
+    check_deps
+    check_engine
+    check_project
+    check_version
+
+    setup_symlinks
+
+    local sources
+    sources=$(collect_sources)
+    [ -n "$sources" ] || die "No .cs files found in game_logic/"
+
+    cyan "Compiling (dev mode)..."
+
+    # GameLogic.dll
+    mcs -target:library \
+        -r:build/Engine.dll \
+        -out:build/GameLogic.dll \
+        $sources \
+    || die "GameLogic compilation failed"
+
+    # ViewerDev.exe
+    mcs -define:HOT_RELOAD \
+        -r:build/Engine.dll \
+        -r:build/GameLogic.dll \
+        -out:build/ViewerDev.exe \
+        "$SAFI_HOME/templates/Viewer.cs" \
+        "$SAFI_HOME/templates/HotReload.cs" \
+    || die "ViewerDev compilation failed"
+
+    cyan "Running (hot reload active)..."
+    DYLD_LIBRARY_PATH="build:/opt/homebrew/lib" \
+    VK_ICD_FILENAMES="$VK_ICD" \
+    MONO_PATH=build \
+        mono build/ViewerDev.exe
+}
+
+cmd_build() {
+    check_deps
+    check_engine
+    check_project
+    check_version
+
+    setup_symlinks
+
+    local sources
+    sources=$(collect_sources)
+    [ -n "$sources" ] || die "No .cs files found in game_logic/"
+
+    # Get project name from .safi
+    local app_name
+    app_name=$(grep '^project_name=' .safi | cut -d= -f2)
+    [ -n "$app_name" ] || app_name="Game"
+
+    cyan "Compiling..."
+    mcs -out:build/Game.exe \
+        "$SAFI_HOME/templates/Viewer.cs" \
+        $sources \
+        -r:build/Engine.dll \
+    || die "Compilation failed"
+
+    cyan "Building app bundle..."
+
+    local app_bundle="build/${app_name}.app"
+    local app_contents="$app_bundle/Contents"
+    local app_macos="$app_contents/MacOS"
+    local app_resources="$app_contents/Resources"
+
+    rm -rf "$app_bundle"
+    mkdir -p "$app_macos" "$app_resources/build/shaders" "$app_resources/assets/fonts"
+
+    cp build/Game.exe              "$app_resources/"
+    cp build/Engine.dll            "$app_resources/"
+    cp build/librenderer.dylib     "$app_resources/"
+    cp build/libjoltc.dylib        "$app_resources/"
+    cp build/shaders/*.spv         "$app_resources/build/shaders/"
+    if [ -d models ]; then cp -r models "$app_resources/"; fi
+    if [ -f assets/fonts/RobotoMono-Regular.ttf ]; then
+        cp assets/fonts/RobotoMono-Regular.ttf "$app_resources/assets/fonts/"
+    fi
+
+    # Launcher script
+    cat > "$app_macos/$app_name" <<LAUNCHER
+#!/bin/bash
+DIR="\$(cd "\$(dirname "\$0")/../Resources" && pwd)"
+export DYLD_LIBRARY_PATH="\$DIR:/opt/homebrew/lib"
+export VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json
+cd "\$DIR"
+exec /opt/homebrew/bin/mono "\$DIR/Game.exe" "\$@"
+LAUNCHER
+    chmod +x "$app_macos/$app_name"
+
+    # Info.plist
+    cat > "$app_contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>$app_name</string>
+  <key>CFBundleExecutable</key>
+  <string>$app_name</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.safi.${app_name}</string>
+  <key>CFBundleVersion</key>
+  <string>1.0</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+</dict>
+</plist>
+PLIST
+
+    green "Built $app_bundle"
+}
+
+cmd_clean() {
+    rm -rf build
+    green "Cleaned build/"
+}
+
+cmd_help() {
+    echo "safi — SaFi Engine CLI v${SAFI_VERSION}"
+    echo ""
+    echo "Usage: safi <command> [args]"
+    echo ""
+    echo "Commands:"
+    echo "  install        Build engine and install to ~/.safi-engine/"
+    echo "  new <name>     Create a new game project"
+    echo "  run            Compile and run the game"
+    echo "  dev            Compile and run with hot reload"
+    echo "  build          Build a macOS .app bundle"
+    echo "  clean          Remove build/"
+    echo "  help           Show this help"
+}
+
+# --- Main ---
+
+case "${1:-help}" in
+    install) cmd_install ;;
+    new)     cmd_new "$2" ;;
+    run)     cmd_run ;;
+    dev)     cmd_dev ;;
+    build)   cmd_build ;;
+    clean)   cmd_clean ;;
+    help|--help|-h) cmd_help ;;
+    *) die "Unknown command: $1. Run 'safi help' for usage." ;;
+esac

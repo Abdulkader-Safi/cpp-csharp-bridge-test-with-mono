@@ -10,6 +10,7 @@ make dev             # Build and run with hot reload (edit C# game logic live)
 make viewer          # Build shaders + C++ dylib + physics dylib + C# exe (no run)
 make app             # Build macOS .app bundle
 make shaders         # Compile GLSL → SPIR-V only
+make install         # Build engine + install safi CLI to ~/.safi-engine/
 make clean           # Remove all build artifacts
 ```
 
@@ -41,6 +42,9 @@ Two-folder structure separates engine from game code:
   - `renderer/` — Core Vulkan: renderer.cpp (init, cleanup, renderFrame, camera, lighting, shadows), vulkan_init.cpp (instance, device, swapchain, pipelines, descriptors), vulkan_util.cpp (buffers, images, shader modules)
   - `scene/` — Scene objects: mesh.cpp (glTF loading, procedural primitives), entity.cpp (entity pool, debug entities), material.cpp (textures, samplers)
   - `ui/` — UI overlay: ui.cpp (pipeline, font atlas, text rendering)
+
+- **`cli/`** — `safi` CLI script for project scaffolding
+- **`templates/`** — Starter `game_logic/` files copied by `safi new`
 
 **Adding a new renderer function** requires changes in three places:
 
@@ -146,6 +150,25 @@ The project compiles with `mcs` (Mono), not `dotnet build`. Key limitations:
 
 - **No C# 7 ValueTuple named fields.** Named field access (`.name`) fails with "inaccessible due to protection level". Use plain classes instead.
 - **`ECS.Timer` shadows `System.Threading.Timer`.** Always fully qualify as `System.Threading.Timer` inside the `ECS` namespace.
+
+## CLI Tool (`safi`)
+
+The `safi` CLI (`cli/safi`, ~280 lines bash) lets users create standalone game projects without cloning the engine repo. `make install` builds the engine and copies everything to `~/.safi-engine/`, then symlinks the CLI to `/usr/local/bin/safi`.
+
+```bash
+safi new my-game     # Scaffold a new game project from templates/
+cd my-game
+safi run             # Compile game_logic/ against Engine.dll and run
+safi dev             # Hot reload mode (same 3-assembly split as make dev)
+safi build           # macOS .app bundle
+safi clean           # Remove build/
+```
+
+**Key mechanism:** The CLI symlinks engine resources (`Engine.dll`, `*.dylib`, `*.spv`, fonts) into the game project's `build/` and `assets/` directories. The C++ renderer loads shaders/fonts from hardcoded relative paths, so symlinks make everything resolve with zero C++ changes.
+
+- **`templates/`** — Starter game files copied by `safi new`: `game_logic/Game.cs`, `GameConstants.cs`, and all 8 system files. The template `Game.cs` creates a minimal scene (sun, ground plane, red box with camera).
+- **`cli/safi`** — The CLI script itself. Also installed to `~/.safi-engine/bin/safi`.
+- **`.safi`** — Project marker file in generated projects (contains `project_name` and `engine_version`).
 
 ## Documentation Site
 
