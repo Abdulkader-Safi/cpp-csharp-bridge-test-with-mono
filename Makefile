@@ -153,8 +153,17 @@ install: shaders $(VIEWER_DYLIB) $(PHYSICS_DYLIB) $(ENGINE_DLL)
 	cp managed/runtime/Viewer.cs managed/runtime/HotReload.cs $(SAFI_HOME)/templates/
 	cp -r templates/game_logic $(SAFI_HOME)/templates/
 	echo "0.1.0" > $(SAFI_HOME)/version
-	mkdir -p /usr/local/bin
-	ln -sf $(SAFI_HOME)/bin/safi /usr/local/bin/safi
+	@if mkdir -p /usr/local/bin >/dev/null 2>&1 && \
+		ln -sf $(SAFI_HOME)/bin/safi /usr/local/bin/safi >/dev/null 2>&1; then \
+		echo "Linked safi to /usr/local/bin/safi"; \
+	elif mkdir -p $(HOME)/.local/bin >/dev/null 2>&1 && \
+		ln -sf $(SAFI_HOME)/bin/safi $(HOME)/.local/bin/safi >/dev/null 2>&1; then \
+		echo "Linked safi to $(HOME)/.local/bin/safi"; \
+		echo "Note: Add $(HOME)/.local/bin to PATH if needed."; \
+	else \
+		echo "Warning: Could not create safi command symlink."; \
+		echo "Run manually: mkdir -p $$HOME/.local/bin && ln -sf $(SAFI_HOME)/bin/safi $$HOME/.local/bin/safi"; \
+	fi
 	@echo "SaFi Engine installed! Run 'safi help' to get started."
 
 # --- Shared ---

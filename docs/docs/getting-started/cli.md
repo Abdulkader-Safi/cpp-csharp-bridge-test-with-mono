@@ -14,7 +14,7 @@ This builds the engine and copies everything to `~/.safi-engine/`:
 
 ```
 ~/.safi-engine/
-  bin/safi              # CLI script (symlinked to /usr/local/bin/safi)
+  bin/safi              # CLI script (linked into PATH: /usr/local/bin or ~/.local/bin)
   lib/                  # Engine.dll, librenderer.dylib, libjoltc.dylib
   shaders/              # Compiled .spv shader files
   assets/fonts/         # RobotoMono-Regular.ttf
@@ -22,7 +22,12 @@ This builds the engine and copies everything to `~/.safi-engine/`:
   version               # Engine version
 ```
 
-After install, the `safi` command is available globally via `/usr/local/bin/safi`.
+After install, the `safi` command is linked into your PATH:
+
+- preferred: `/usr/local/bin/safi`
+- fallback (when `/usr/local/bin` is not writable): `~/.local/bin/safi`
+
+If fallback is used, ensure `~/.local/bin` is in your shell PATH.
 
 ## Create a New Project
 
@@ -33,8 +38,8 @@ cd my-game
 
 `safi new` prompts you to choose a starter template:
 
-- `third-person` (default): third-person camera + movement/jump controls
-- `first-person`: first-person camera + movement/jump controls
+- `third-person` (default): third-person camera + movement/jump controls (upright character body)
+- `first-person`: first-person camera + movement/jump controls (upright character body)
 
 You can also choose explicitly:
 
@@ -59,6 +64,8 @@ my-game/
 ```
 
 The selected starter `Game.cs` includes a playable scene with lighting, colliders, and working controls out of the box.
+
+If you installed before template updates, run `make install` again to refresh the starter templates.
 
 ## Commands
 

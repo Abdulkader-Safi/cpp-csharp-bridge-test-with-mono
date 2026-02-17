@@ -20,11 +20,14 @@ namespace ECS
                 IntPtr shape = CreateShape(col);
                 if (shape == IntPtr.Zero) continue;
 
-                rb._BodyId = PhysicsWorld.Instance.CreateBody(
+                uint bodyId;
+                bool created = PhysicsWorld.Instance.TryCreateBody(
                     e, shape, tr.Position.X, tr.Position.Y, tr.Position.Z,
                     JPH_Quat.Identity, rb.MotionType,
                     rb.Friction, rb.Restitution, rb.LinearDamping,
-                    rb.AngularDamping, rb.GravityFactor);
+                    rb.AngularDamping, rb.GravityFactor, rb.LockRotation, out bodyId);
+                if (!created) continue;
+                rb._BodyId = bodyId;
                 rb._BodyCreated = true;
             }
 

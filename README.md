@@ -46,6 +46,8 @@ cd Safi-ECS-Game-Engine
 make install          # Builds engine, installs to ~/.safi-engine/, adds safi to PATH
 ```
 
+The installer links `safi` into `/usr/local/bin` when writable, and falls back to `~/.local/bin` otherwise.
+
 Then create and run a game from anywhere:
 
 ```sh

@@ -126,13 +126,28 @@ cmd_install() {
     # Version marker
     echo "$SAFI_VERSION" > "$SAFI_HOME/version"
 
-    # Symlink to /usr/local/bin
-    mkdir -p /usr/local/bin
-    ln -sf "$SAFI_HOME/bin/safi" /usr/local/bin/safi
+    # Expose `safi` on PATH. Prefer /usr/local/bin, fallback to ~/.local/bin.
+    local cli_path=""
+    if mkdir -p /usr/local/bin >/dev/null 2>&1 && \
+       ln -sf "$SAFI_HOME/bin/safi" /usr/local/bin/safi >/dev/null 2>&1; then
+        cli_path="/usr/local/bin/safi"
+    elif mkdir -p "$HOME/.local/bin" >/dev/null 2>&1 && \
+         ln -sf "$SAFI_HOME/bin/safi" "$HOME/.local/bin/safi" >/dev/null 2>&1; then
+        cli_path="$HOME/.local/bin/safi"
+        yellow "Could not write /usr/local/bin; linked to $cli_path instead"
+        yellow "Add '$HOME/.local/bin' to PATH if needed"
+    else
+        yellow "Could not create a command symlink automatically"
+        yellow "Run manually: mkdir -p '$HOME/.local/bin' && ln -sf '$SAFI_HOME/bin/safi' '$HOME/.local/bin/safi'"
+    fi
 
     green "Engine v${SAFI_VERSION} installed successfully!"
     echo "  Engine home: $SAFI_HOME"
-    echo "  CLI:         /usr/local/bin/safi"
+    if [ -n "$cli_path" ]; then
+        echo "  CLI:         $cli_path"
+    else
+        echo "  CLI:         not linked (see warning above)"
+    fi
 }
 
 cmd_new() {
