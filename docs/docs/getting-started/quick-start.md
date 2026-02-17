@@ -1,14 +1,14 @@
-# Quick Start: Build Your First Scene
+# Quick Start: Build Your First Playable Scene
 
-This tutorial walks you through setting up a scene with a 3D model, camera controls, and a light in `game_logic/Game.cs`.
+This tutorial sets up a simple third-person playable scene with:
 
-## How It Works
+- camera-relative movement (`WASD`)
+- jump (`SPACE`)
+- physics collision against the ground
 
-The engine handles the main loop and renderer initialization in `managed/runtime/Viewer.cs`. Your game code lives in `game_logic/Game.cs`, where the engine calls `Game.Setup(world)` to let you set up your scene and register systems.
+Your game setup lives in `game_logic/Game.cs` inside `Game.Setup(World world)`.
 
 ## 1. Open Game.cs
-
-Open `game_logic/Game.cs`. This is the entry point for all your game setup:
 
 ```csharp
 using System;
@@ -18,120 +18,97 @@ public static class Game
 {
     public static void Setup(World world)
     {
-        // Your scene setup goes here
+        // Scene setup goes here
     }
 }
 ```
 
-## 2. Load a Mesh and Spawn an Entity
+## 2. Create a Player
 
-Load a glTF model, create an entity with a transform and mesh, and give it movement controls:
-
-```csharp
-        int meshId = NativeBridge.LoadMesh("models/Box.glb");
-        int player = world.SpawnMeshEntity(meshId, new Transform());
-        world.AddComponent(player, new Movable());
-```
-
-`SpawnMeshEntity` creates the entity with a `Transform` and `MeshComponent` in one call.
-
-## 3. Add a Camera
-
-Attach a `Camera` component to follow the player. The orbit camera lets you rotate around the entity with keyboard (Q/E/R/F) or mouse look (ESC to toggle cursor lock):
+Spawn a blue capsule mesh and add movement, camera, collider, and rigidbody components:
 
 ```csharp
-        world.AddComponent(player, new Camera {
-            Offset = new Vec3(0f, 0f, 3f),
-            Fov = 45f
+        PhysicsWorld.Instance.Init();
+
+        int playerMesh = NativeBridge.CreateCapsuleMesh(0.3f, 1.2f, 32, 16, new Color(0.2f, 0.4f, 1.0f));
+        int player = world.SpawnMeshEntity(playerMesh, new Transform { Position = new Vec3(0f, 1.2f, 0f) });
+
+        world.AddComponent(player, new Movable { Speed = GameConstants.PlayerMoveSpeed });
+        world.AddComponent(player, new Camera { Offset = new Vec3(0f, 0f, 3f), Fov = 45f });
+        world.AddComponent(player, new Collider {
+            Shape = ShapeType.Capsule,
+            CapsuleHalfHeight = 0.6f,
+            CapsuleRadius = 0.3f
+        });
+        world.AddComponent(player, new Rigidbody {
+            MotionType = JPH_MotionType.Dynamic,
+            Friction = 0.8f,
+            GravityFactor = 1.0f,
+            LockRotation = true
         });
 ```
 
-## 4. Add a Light
-
-Create a directional light so the scene isn't dark:
+## 3. Add Ground + Light
 
 ```csharp
-        int sun = world.Spawn(
-            new Transform { Position = new Vec3(0f, 5f, 0f) },
+        int groundMesh = NativeBridge.CreatePlaneMesh(25f, 25f, new Color(0.3f, 0.3f, 0.3f));
+        world.SpawnMeshEntity(groundMesh, new Transform { Position = new Vec3(0f, -1f, 0f) });
+
+        world.Spawn(
+            new Transform { Position = new Vec3(0f, -1f, 0f) },
+            new Rigidbody { MotionType = JPH_MotionType.Static, Friction = 0.8f },
+            new Collider { Shape = ShapeType.Plane, PlaneHalfExtent = 100f }
+        );
+
+        world.Spawn(
+            new Transform(),
             new Light {
                 Type = LightType.Directional,
-                Direction = new Vec3(0.2f, -1f, 0.3f),
-                Intensity = 1.0f
+                Direction = new Vec3(-1f, -0.5f, -0.5f),
+                Intensity = 1f,
+                CastShadow = true
             }
         );
 ```
 
-## 5. Register Systems
+## 4. Register Systems
 
-Systems process entities each frame. Register them in order — input first, sync to GPU last:
+System order matters. Keep physics before camera/render sync:
 
 ```csharp
         world.AddSystem(Systems.InputMovementSystem);
+        world.AddSystem(Systems.TimerSystem);
+        world.AddSystem(Systems.PhysicsSystem);
         world.AddSystem(Systems.CameraFollowSystem);
         world.AddSystem(Systems.LightSyncSystem);
-        world.AddSystem(Systems.RenderSyncSystem);
+        world.AddSystem(Systems.HierarchyTransformSystem);
+        world.AddSystem(Systems.DebugOverlaySystem);
+        world.AddSystem(Systems.DebugColliderRenderSystem);
+        world.AddSystem(Systems.RenderSyncSystem); // always last
 ```
 
-## 6. Build and Run
+## 5. Build and Run
 
 ```bash
 make run
 ```
 
-The engine handles the main loop, renderer init, and cleanup — you only need to define your scene in `Game.Setup`.
-
-## Full Code
-
-Here's the complete `game_logic/Game.cs`:
-
-```csharp
-using System;
-using ECS;
-
-public static class Game
-{
-    public static void Setup(World world)
-    {
-        // Load mesh and create player
-        int meshId = NativeBridge.LoadMesh("models/Box.glb");
-        int player = world.SpawnMeshEntity(meshId, new Transform());
-        world.AddComponent(player, new Movable());
-        world.AddComponent(player, new Camera {
-            Offset = new Vec3(0f, 0f, 3f),
-            Fov = 45f
-        });
-
-        // Add a directional light
-        int sun = world.Spawn(
-            new Transform { Position = new Vec3(0f, 5f, 0f) },
-            new Light {
-                Type = LightType.Directional,
-                Direction = new Vec3(0.2f, -1f, 0.3f),
-                Intensity = 1.0f
-            }
-        );
-
-        // Register systems (order matters!)
-        world.AddSystem(Systems.InputMovementSystem);
-        world.AddSystem(Systems.CameraFollowSystem);
-        world.AddSystem(Systems.LightSyncSystem);
-        world.AddSystem(Systems.RenderSyncSystem);
-    }
-}
-```
-
 ## Controls
 
-| Key                 | Action                    |
-| ------------------- | ------------------------- |
-| WASD / Arrow Keys   | Rotate the model          |
-| Q / E               | Orbit camera left / right |
-| R / F               | Orbit camera up / down    |
-| Mouse (when locked) | Free-look camera          |
-| ESC                 | Toggle cursor lock        |
+| Key                 | Action                                |
+| ------------------- | ------------------------------------- |
+| W / A / S / D       | Move player (camera-relative)         |
+| SPACE               | Jump                                  |
+| Mouse (when locked) | Orbit camera yaw/pitch                |
+| ESC                 | Toggle cursor lock                    |
+| Q / E               | Camera yaw                            |
+| R / F               | Camera pitch                          |
+| TAB                 | Toggle first-person / third-person    |
+| Scroll wheel        | Zoom in/out (third-person)            |
+| F3                  | Toggle debug overlay + collider wires |
 
 ## Next Steps
 
-- [Add more entities](../ecs/entities.md) — spawn multiple objects
-- [Add lights](../features/lighting.md) — point lights and spotlights
-- [Write custom systems](../ecs/systems.md) — add your own game logic
+- [Input](../features/input.md)
+- [Camera](../features/camera.md)
+- [Physics](../features/physics.md)

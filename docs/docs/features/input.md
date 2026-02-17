@@ -18,6 +18,7 @@ if (NativeBridge.IsKeyPressed(NativeBridge.KEY_W))
 | Constant                 | Key                          |
 | ------------------------ | ---------------------------- |
 | `KEY_W/A/S/D`            | WASD movement                |
+| `KEY_SPACE`              | Jump                         |
 | `KEY_Q/E`                | Camera yaw                   |
 | `KEY_R/F`                | Camera pitch                 |
 | `KEY_ESCAPE`             | Toggle cursor lock           |
@@ -92,22 +93,27 @@ When the free camera is active (press 0), `InputMovementSystem` is disabled — 
 
 ## Input in Systems
 
-The `InputMovementSystem` demonstrates how to use input in a system:
+The `InputMovementSystem` uses input for a physics-based player controller:
 
 ```csharp
 public static void InputMovementSystem(World world)
 {
-    var entities = world.Query(typeof(Movable), typeof(Transform));
+    var entities = world.Query(typeof(Movable), typeof(Transform), typeof(Rigidbody));
     foreach (int e in entities)
     {
-        var mov = world.GetComponent<Movable>(e);
-        var tr = world.GetComponent<Transform>(e);
-        float moveStep = mov.Speed * world.DeltaTime;
+        float inputX = 0f;
+        float inputZ = 0f;
+        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_A)) inputX -= 1f;
+        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_D)) inputX += 1f;
+        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_W)) inputZ += 1f;
+        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_S)) inputZ -= 1f;
 
-        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_A))
-            tr.RotY -= moveStep;
-        if (NativeBridge.IsKeyPressed(NativeBridge.KEY_D))
-            tr.RotY += moveStep;
+        // Convert input to camera-relative direction and set body velocity...
+
+        bool jumpPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_SPACE);
+        // Edge-detect space + grounded check, then apply jump vertical velocity...
     }
 }
 ```
+
+`WASD` movement is camera-relative when the entity has a `Camera` component. The player mesh rotates to face the move direction.

@@ -18,6 +18,16 @@ world.AddComponent(player, new Camera {
 
 The `CameraFollowSystem` handles all camera logic automatically.
 
+## Player Movement Coupling
+
+When an entity has both `Camera` and `Movable`, the `InputMovementSystem` uses the camera yaw to drive **camera-relative movement**:
+
+- `W / S` move forward/back along camera-facing ground direction
+- `A / D` strafe left/right relative to camera
+- The player visual `Transform.Rotation.Y` is updated to face the movement direction
+
+This gives third-person style controls where movement direction follows camera orientation.
+
 ## Camera Modes
 
 ### Third-Person (CameraMode.ThirdPerson, default)
@@ -83,6 +93,10 @@ The engine includes a debug fly camera for inspecting the scene freely. It is on
 | 1     | Deactivate and return to player camera |
 
 When the free camera is active, player input (`InputMovementSystem`) is disabled — WASD controls only the free camera.
+
+:::note
+`FreeCameraSystem` is optional. Register `world.AddSystem(Systems.FreeCameraSystem);` before `CameraFollowSystem` to enable it.
+:::
 
 ### Controls
 

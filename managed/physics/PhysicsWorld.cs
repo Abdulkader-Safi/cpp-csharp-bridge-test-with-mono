@@ -16,6 +16,7 @@ namespace ECS
 
         const float FIXED_TIMESTEP = 1f / 60f;
         const int MAX_STEPS_PER_FRAME = 4;
+        const int ALLOWED_DOFS_TRANSLATION_ONLY = 7; // X|Y|Z
 
         IntPtr jobSystem_;
         IntPtr physicsSystem_;
@@ -27,6 +28,8 @@ namespace ECS
         float accumulator_;
 
         readonly Dictionary<int, uint> entityToBody_ = new Dictionary<int, uint>();
+        readonly Dictionary<int, IntPtr> entityToShape_ = new Dictionary<int, IntPtr>();
+        static readonly bool isRunningOnMono_ = Type.GetType("Mono.Runtime") != null;
 
         PhysicsWorld() { }
 
@@ -102,7 +105,7 @@ namespace ECS
         public bool TryCreateBody(int entityId, IntPtr shape, float posX, float posY, float posZ,
                                   JPH_Quat rotation, JPH_MotionType motionType,
                                   float friction, float restitution, float linearDamping,
-                                  float angularDamping, float gravityFactor,
+                                  float angularDamping, float gravityFactor, bool lockRotation,
                                   out uint bodyId)
         {
             bodyId = 0;
@@ -122,13 +125,18 @@ namespace ECS
                 PhysicsBridge.JPH_BodyCreationSettings_SetLinearDamping(bodySettings, linearDamping);
                 PhysicsBridge.JPH_BodyCreationSettings_SetAngularDamping(bodySettings, angularDamping);
                 PhysicsBridge.JPH_BodyCreationSettings_SetGravityFactor(bodySettings, gravityFactor);
+                if (lockRotation)
+                    PhysicsBridge.JPH_BodyCreationSettings_SetAllowedDOFs(bodySettings, ALLOWED_DOFS_TRANSLATION_ONLY);
 
                 uint createdBodyId = PhysicsBridge.JPH_BodyInterface_CreateAndAddBody(
                     bodyInterface_, bodySettings, (int)JPH_Activation.Activate);
-                if (!PhysicsBridge.JPH_BodyInterface_IsAdded(bodyInterface_, createdBodyId))
+                if (createdBodyId == uint.MaxValue) return false;
+                if (!isRunningOnMono_ &&
+                    !PhysicsBridge.JPH_BodyInterface_IsAdded(bodyInterface_, createdBodyId))
                     return false;
 
                 entityToBody_[entityId] = createdBodyId;
+                entityToShape_[entityId] = shape;
                 bodyId = createdBodyId;
                 return true;
             }
@@ -146,7 +154,7 @@ namespace ECS
         {
             uint bodyId;
             return TryCreateBody(entityId, shape, posX, posY, posZ, rotation, motionType,
-                friction, restitution, linearDamping, angularDamping, gravityFactor, out bodyId)
+                friction, restitution, linearDamping, angularDamping, gravityFactor, false, out bodyId)
                 ? bodyId
                 : 0;
         }
@@ -160,6 +168,13 @@ namespace ECS
             PhysicsBridge.JPH_BodyInterface_RemoveBody(bodyInterface_, bodyId);
             PhysicsBridge.JPH_BodyInterface_DestroyBody(bodyInterface_, bodyId);
             entityToBody_.Remove(entityId);
+
+            IntPtr shape;
+            if (entityToShape_.TryGetValue(entityId, out shape))
+            {
+                PhysicsBridge.JPH_Shape_Destroy(shape);
+                entityToShape_.Remove(entityId);
+            }
         }
 
         public void RemoveAllBodies()
@@ -172,6 +187,12 @@ namespace ECS
                 PhysicsBridge.JPH_BodyInterface_DestroyBody(bodyInterface_, kvp.Value);
             }
             entityToBody_.Clear();
+
+            foreach (var kvp in entityToShape_)
+            {
+                PhysicsBridge.JPH_Shape_Destroy(kvp.Value);
+            }
+            entityToShape_.Clear();
         }
 
         public void SetBodyPosition(int entityId, float x, float y, float z)
@@ -181,6 +202,16 @@ namespace ECS
             if (!entityToBody_.TryGetValue(entityId, out bodyId)) return;
             var pos = new JPH_RVec3(x, y, z);
             PhysicsBridge.JPH_BodyInterface_SetPosition(bodyInterface_, bodyId, ref pos, (int)JPH_Activation.Activate);
+        }
+
+        public void MoveKinematic(int entityId, float x, float y, float z, float deltaTime)
+        {
+            if (!initialized_) return;
+            uint bodyId;
+            if (!entityToBody_.TryGetValue(entityId, out bodyId)) return;
+            var target = new JPH_RVec3(x, y, z);
+            var rot = JPH_Quat.Identity;
+            PhysicsBridge.JPH_BodyInterface_MoveKinematic(bodyInterface_, bodyId, ref target, ref rot, deltaTime);
         }
 
         public void GetBodyPosition(uint bodyId, out float x, out float y, out float z)

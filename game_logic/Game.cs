@@ -3,36 +3,39 @@ using ECS;
 
 public static class Game
 {
-    static readonly string ModelPath = "models/AnimationLibrary_Godot_Standard.glb";
-
     public static void Setup(World world)
     {
         PhysicsWorld.Instance.Init();
 
-        int meshId = NativeBridge.LoadMesh(ModelPath);
-        if (meshId < 0)
-        {
-            Console.WriteLine("Failed to load model: " + ModelPath);
-            return;
-        }
-
-        // Spawn movable entity (controlled by WASD)
-        int player = world.SpawnMeshEntity(meshId, new Transform { Position = new Vec3(0f, 1f, 0f) });
-        world.AddComponent(player, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.6f, CapsuleRadius = 0.1f, DebugColor = Color.Blue });
+        // Spawn movable player as a procedural blue capsule (test-friendly, no model dependency).
+        int playerMesh = NativeBridge.CreateCapsuleMesh(0.3f, 1.2f, 32, 16, new Color(0.2f, 0.4f, 1.0f));
+        int player = world.SpawnMeshEntity(playerMesh, new Transform { Position = new Vec3(0f, 1.2f, 0f) });
+        world.AddComponent(player, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.6f, CapsuleRadius = 0.3f, DebugColor = Color.Blue });
         world.AddComponent(player, new Rigidbody
         {
             MotionType = JPH_MotionType.Dynamic,
-            Friction = 0.5f,
+            Friction = 0.8f,
             GravityFactor = 1.0f,
-            AngularDamping = 100f
+            LinearDamping = 0.1f,
+            AngularDamping = 4f,
+            LockRotation = true
         });
-        world.AddComponent(player, new Movable { Speed = 90f });
+        world.AddComponent(player, new Movable { Speed = GameConstants.PlayerMoveSpeed });
         world.AddComponent(player, new Camera());
 
-        // Static prop entity offset to the right
-        int prop = world.SpawnMeshEntity(meshId, new Transform { Position = new Vec3(2.5f, -0.32f, 0f) });
-        world.AddComponent(prop, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.4f, CapsuleRadius = 0.2f });
-        world.AddComponent(prop, new Rigidbody { MotionType = JPH_MotionType.Static });
+        // Nearby static collision markers so movement/collision is easy to verify.
+        int markerMesh = NativeBridge.CreateBoxMesh(1f, 1f, 1f, new Color(0.9f, 0.3f, 0.3f));
+        int markerFront = world.SpawnMeshEntity(markerMesh, new Transform { Position = new Vec3(0f, -0.5f, -3f) });
+        world.AddComponent(markerFront, new Collider { Shape = ShapeType.Box, BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f) });
+        world.AddComponent(markerFront, new Rigidbody { MotionType = JPH_MotionType.Static });
+
+        int markerRight = world.SpawnMeshEntity(markerMesh, new Transform { Position = new Vec3(2f, -0.5f, 0f) });
+        world.AddComponent(markerRight, new Collider { Shape = ShapeType.Box, BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f) });
+        world.AddComponent(markerRight, new Rigidbody { MotionType = JPH_MotionType.Static });
+
+        int markerLeft = world.SpawnMeshEntity(markerMesh, new Transform { Position = new Vec3(-2f, -0.5f, 0f) });
+        world.AddComponent(markerLeft, new Collider { Shape = ShapeType.Box, BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f) });
+        world.AddComponent(markerLeft, new Rigidbody { MotionType = JPH_MotionType.Static });
 
         // Directional sun light
         world.Spawn(

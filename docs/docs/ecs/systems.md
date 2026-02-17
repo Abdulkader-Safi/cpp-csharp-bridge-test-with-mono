@@ -8,9 +8,15 @@ All built-in systems live in `game_logic/systems/` (one file per system, using a
 
 ### InputMovementSystem
 
-Queries: `Movable` + `Transform`
+Queries: `Movable` + `Transform` + `Rigidbody`
 
-Applies WASD/arrow key rotation to movable entities. Movement speed is multiplied by `world.DeltaTime` for frame-independent rotation. **Disabled when the free camera is active** — returns early so WASD only controls the free camera.
+Physics-based character movement system:
+
+- `W / A / S / D` drives horizontal velocity
+- Movement is camera-relative when a `Camera` component is attached to the same entity
+- `SPACE` applies jump vertical velocity (edge-detected, grounded check)
+- Player visual rotation faces movement direction
+- **Disabled when free camera is active** — returns early so WASD controls only the free camera
 
 ### TimerSystem
 
@@ -31,7 +37,7 @@ Three-phase system that integrates Jolt Physics:
 2. **Step physics** — Advances the Jolt simulation via `PhysicsWorld.Instance.Step()` using a fixed 1/60s timestep accumulator.
 3. **Sync transforms** — Reads position and rotation back from Jolt for dynamic bodies and writes them to the ECS `Transform` component (quaternion converted to Euler degrees).
 
-Static bodies are created but not synced back (they don't move). Inactive bodies (at rest) are skipped during sync.
+Static bodies are created but not synced back (they don't move).
 
 ### FreeCameraSystem
 
@@ -118,7 +124,6 @@ Systems run in the order they are added. **Order matters.** Systems are register
 world.AddSystem(Systems.InputMovementSystem);        // runs first
 world.AddSystem(Systems.TimerSystem);                 // tick timers
 world.AddSystem(Systems.PhysicsSystem);               // physics step + sync transforms
-world.AddSystem(Systems.FreeCameraSystem);            // debug fly camera (before CameraFollow)
 world.AddSystem(Systems.CameraFollowSystem);          // updates camera from input
 world.AddSystem(Systems.LightSyncSystem);             // syncs lights to GPU
 world.AddSystem(Systems.HierarchyTransformSystem);    // compute world transforms
@@ -126,6 +131,8 @@ world.AddSystem(Systems.DebugOverlaySystem);          // F3 toggle, syncs overla
 world.AddSystem(Systems.DebugColliderRenderSystem);   // wireframe collider visualization
 world.AddSystem(Systems.RenderSyncSystem);            // runs last — syncs transforms
 ```
+
+`FreeCameraSystem` is optional. If you enable it, register it before `CameraFollowSystem`.
 
 ## Writing Custom Systems
 
@@ -166,7 +173,6 @@ world.AddSystem(DespawnDeadSystem);
 world.AddSystem(Systems.InputMovementSystem);
 world.AddSystem(Systems.TimerSystem);
 world.AddSystem(Systems.PhysicsSystem);
-world.AddSystem(Systems.FreeCameraSystem);
 world.AddSystem(Systems.CameraFollowSystem);
 world.AddSystem(Systems.LightSyncSystem);
 world.AddSystem(Systems.HierarchyTransformSystem);

@@ -19,23 +19,20 @@ namespace ECS
 
                 IntPtr shape = CreateShape(col);
                 if (shape == IntPtr.Zero) continue;
-                try
-                {
-                    uint bodyId;
-                    bool created = PhysicsWorld.Instance.TryCreateBody(
-                        e, shape, tr.Position.X, tr.Position.Y, tr.Position.Z,
-                        JPH_Quat.Identity, rb.MotionType,
-                        rb.Friction, rb.Restitution, rb.LinearDamping,
-                        rb.AngularDamping, rb.GravityFactor, out bodyId);
-                    if (!created) continue;
-
-                    rb._BodyId = bodyId;
-                    rb._BodyCreated = true;
-                }
-                finally
+                uint bodyId;
+                bool created = PhysicsWorld.Instance.TryCreateBody(
+                    e, shape, tr.Position.X, tr.Position.Y, tr.Position.Z,
+                    JPH_Quat.Identity, rb.MotionType,
+                    rb.Friction, rb.Restitution, rb.LinearDamping,
+                    rb.AngularDamping, rb.GravityFactor, rb.LockRotation, out bodyId);
+                if (!created)
                 {
                     PhysicsBridge.JPH_Shape_Destroy(shape);
+                    continue;
                 }
+
+                rb._BodyId = bodyId;
+                rb._BodyCreated = true;
             }
 
             // Phase 2: Step physics simulation
@@ -46,7 +43,6 @@ namespace ECS
             {
                 var rb = world.GetComponent<Rigidbody>(e);
                 if (!rb._BodyCreated || rb.MotionType == JPH_MotionType.Static) continue;
-                if (!PhysicsWorld.Instance.IsBodyActive(rb._BodyId)) continue;
 
                 var tr = world.GetComponent<Transform>(e);
                 bool isMovable = world.GetComponent<Movable>(e) != null;
@@ -60,9 +56,11 @@ namespace ECS
 
                 if (isMovable)
                 {
-                    // Player: zero angular velocity to prevent tumbling,
-                    // and don't sync rotation back (keep visual upright)
-                    PhysicsWorld.Instance.SetAngularVelocity(e, 0f, 0f, 0f);
+                    if (rb.MotionType == JPH_MotionType.Dynamic)
+                    {
+                        // Player dynamic mode: prevent tumbling and keep visual upright.
+                        PhysicsWorld.Instance.SetAngularVelocity(e, 0f, 0f, 0f);
+                    }
                 }
                 else
                 {

@@ -119,13 +119,13 @@ You can create multiple entities sharing the same mesh (instancing the same geom
 
 ### Movable
 
-A marker component that flags an entity as controllable by WASD/arrow keys.
+A marker component that flags an entity as controllable by the player controller.
 
 ```csharp
 world.AddComponent(entity, new Movable { Speed = 2.0f });
 ```
 
-`Speed` controls how many degrees of rotation are applied per second when a key is held (multiplied by `DeltaTime`).
+`Speed` controls horizontal move speed (units/second). The default `InputMovementSystem` uses camera-relative `WASD` movement and jump (`SPACE`) with physics.
 
 ### Camera
 

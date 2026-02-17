@@ -17,9 +17,9 @@ namespace ECS
     [StructLayout(LayoutKind.Sequential)]
     public struct JPH_RVec3
     {
-        public double x, y, z;
+        public float x, y, z;
 
-        public JPH_RVec3(double x, double y, double z)
+        public JPH_RVec3(float x, float y, float z)
         {
             this.x = x; this.y = y; this.z = z;
         }
@@ -90,7 +90,9 @@ namespace ECS
         const string LIB = "joltc";
 
         // Init / Shutdown
-        [DllImport(LIB)] public static extern bool JPH_Init();
+        [DllImport(LIB)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool JPH_Init();
         [DllImport(LIB)] public static extern void JPH_Shutdown();
 
         // Job system
@@ -136,7 +138,9 @@ namespace ECS
 
         // Body interface - create/destroy
         [DllImport(LIB)] public static extern uint JPH_BodyInterface_CreateAndAddBody(IntPtr bodyInterface, IntPtr settings, int activationMode);
-        [DllImport(LIB)] public static extern bool JPH_BodyInterface_IsAdded(IntPtr bodyInterface, uint bodyID);
+        [DllImport(LIB)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool JPH_BodyInterface_IsAdded(IntPtr bodyInterface, uint bodyID);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_RemoveBody(IntPtr bodyInterface, uint bodyID);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_DestroyBody(IntPtr bodyInterface, uint bodyID);
 
@@ -144,6 +148,7 @@ namespace ECS
         [DllImport(LIB)] public static extern void JPH_BodyInterface_GetPosition(IntPtr bodyInterface, uint bodyId, out JPH_RVec3 result);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_GetRotation(IntPtr bodyInterface, uint bodyId, out JPH_Quat result);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_SetPosition(IntPtr bodyInterface, uint bodyId, ref JPH_RVec3 position, int activationMode);
+        [DllImport(LIB)] public static extern void JPH_BodyInterface_MoveKinematic(IntPtr bodyInterface, uint bodyId, ref JPH_RVec3 targetPosition, ref JPH_Quat targetRotation, float deltaTime);
 
         // Body interface - velocity
         [DllImport(LIB)] public static extern void JPH_BodyInterface_SetLinearVelocity(IntPtr bodyInterface, uint bodyID, ref JPH_Vec3 velocity);
@@ -156,7 +161,9 @@ namespace ECS
         [DllImport(LIB)] public static extern void JPH_BodyInterface_AddImpulse(IntPtr bodyInterface, uint bodyID, ref JPH_Vec3 impulse);
 
         // Body interface - state
-        [DllImport(LIB)] public static extern bool JPH_BodyInterface_IsActive(IntPtr bodyInterface, uint bodyID);
+        [DllImport(LIB)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool JPH_BodyInterface_IsActive(IntPtr bodyInterface, uint bodyID);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_ActivateBody(IntPtr bodyInterface, uint bodyID);
     }
 }

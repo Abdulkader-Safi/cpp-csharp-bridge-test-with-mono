@@ -15,7 +15,7 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - **Shadow Mapping** — Real-time shadows for all light types: directional (orthographic depth map), spot (perspective depth map), and point (cubemap, 6-pass). 5x5 PCF soft filtering, stable frustum fitting (no shimmering), configurable resolution/bias/bounds from C#. Max 4 directional/spot + 2 point shadow casters
 - **Textures** — Image-based texturing with stb_image loading and Vulkan sampler support
 - **Camera System** — Orbit (third-person), first-person, and free debug fly camera with mouse look, zoom, and mode switching
-- **Keyboard & Mouse Input** — WASD/arrow key movement, mouse look, scroll wheel zoom, mouse buttons, cursor lock toggle
+- **Keyboard & Mouse Input** — Camera-relative WASD movement, jump, mouse look, scroll wheel zoom, mouse buttons, cursor lock toggle
 - **Parent-Child Hierarchy** — Entity relationships with automatic world-space transform propagation
 - **Debug Overlay** — FPS counter, delta time, and entity count rendered as GPU text via a second Vulkan pipeline with stb_truetype font atlas; toggled with F3. When enabled, wireframe outlines are drawn around all physics colliders using a dedicated wireframe pipeline (`VK_POLYGON_MODE_LINE`) with per-collider configurable colors via `DebugColor`
 - **Timers** — Countdown and interval timers for cooldowns, spawning, and delays
@@ -83,7 +83,8 @@ This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, b
 
 | Input               | Action                             |
 | ------------------- | ---------------------------------- |
-| WASD / Arrow Keys   | Rotate player entity               |
+| WASD                | Move player (camera-relative)      |
+| SPACE               | Jump                               |
 | ESC                 | Toggle cursor lock for mouse look  |
 | Mouse (when locked) | Orbit camera yaw/pitch             |
 | Q / E               | Camera yaw                         |
@@ -91,7 +92,9 @@ This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, b
 | Scroll wheel        | Zoom in/out (third-person)         |
 | TAB                 | Toggle first-person / third-person |
 
-#### Free Camera (debug)
+The player rotates automatically to face the move direction.
+
+#### Free Camera (debug, optional)
 
 | Input               | Action                                          |
 | ------------------- | ----------------------------------------------- |
@@ -101,6 +104,8 @@ This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, b
 | Q / E               | Fly down / up                                   |
 | Mouse (when locked) | Look around                                     |
 | ESC                 | Toggle cursor lock                              |
+
+To enable free camera, register `Systems.FreeCameraSystem` in `game_logic/Game.cs` (it is disabled by default).
 
 #### Global
 
@@ -127,7 +132,8 @@ The C# side owns the game loop and all ECS logic. Each frame it queries entities
 
 - **Components** — Plain C# classes (data only): `Color`, `Transform`, `MeshComponent`, `Movable`, `Light`, `Camera`, `Rigidbody`, `Collider`, `Hierarchy`, `DebugColor`
 - **Systems** — Static methods in `game_logic/systems/` (one file per system, `partial class Systems` pattern):
-  `InputMovement` → `Timer` → `Physics` → `FreeCamera` → `CameraFollow` → `LightSync` → `HierarchyTransform` → `DebugOverlay` → `DebugColliderRender` → `RenderSync`
+  `InputMovement` → `Timer` → `Physics` → `CameraFollow` → `LightSync` → `HierarchyTransform` → `DebugOverlay` → `DebugColliderRender` → `RenderSync`
+- `FreeCameraSystem` is optional and can be inserted before `CameraFollowSystem`
 - **World** — Manages entity lifecycles, component storage, system registration, and delta time
 
 System execution order matters — `RenderSyncSystem` must always run last. Systems are registered in `game_logic/Game.cs`.

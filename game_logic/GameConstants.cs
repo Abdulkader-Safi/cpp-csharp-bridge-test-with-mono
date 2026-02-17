@@ -13,6 +13,6 @@ namespace ECS
         public const int movSpeed = 2;
 
         public const float PlayerMoveSpeed = 5f;
-        public const float JumpForce = 5f;
+        public const float PlayerJumpVelocity = 6.5f;
     }
 }

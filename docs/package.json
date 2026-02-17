@@ -8,7 +8,8 @@
     "dev": "rspress dev",
     "format": "prettier --write .",
     "lint": "eslint .",
-    "preview": "rspress preview"
+    "preview": "rspress preview",
+    "rsync": "rsync -azP $(pwd)/ safi:/var/www/safi-engine.abdulkadersafi.com --exclude .git/ --exclude node_modules/ --exclude dist/ --exclude .vscode/ --exclude .idea/ --exclude doc_build/"
   },
   "dependencies": {
     "@rspress/core": "^2.0.2"

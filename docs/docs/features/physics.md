@@ -39,6 +39,7 @@ world.AddComponent(entity, new Rigidbody {
 | `LinearDamping`  | `0.05`    | Velocity decay per second                                           |
 | `AngularDamping` | `0.05`    | Angular velocity decay per second                                   |
 | `GravityFactor`  | `1.0`     | Gravity multiplier (0 = no gravity, 2 = double gravity)             |
+| `LockRotation`   | `false`   | Locks rotation and allows translation only (useful for characters)  |
 | `_BodyId`        | `0`       | Set automatically after Jolt body creation (engine-internal)        |
 | `_BodyCreated`   | `false`   | Set to `true` once the Jolt body has been created (engine-internal) |
 
@@ -111,6 +112,16 @@ world.AddComponent(box, new Collider {
 });
 ```
 
+### Character-Style Dynamic Controller
+
+For a basic player controller with collisions:
+
+- Use `Rigidbody.MotionType = Dynamic`
+- Use a capsule collider (`ShapeType.Capsule`)
+- Set `LockRotation = true` to prevent tumbling
+- Drive horizontal velocity from input in `InputMovementSystem`
+- Apply jump by setting positive Y velocity on `Space` (with grounded check)
+
 :::tip
 Call `PhysicsWorld.Instance.OptimizeBroadPhase()` after spawning your initial batch of bodies for better collision detection performance.
 :::
@@ -134,6 +145,10 @@ new Collider { Shape = ShapeType.Capsule, DebugColor = new Color("#00ffcc") }
 
 Supported shapes: box, sphere, capsule, cylinder. Plane colliders are skipped (too large to render meaningfully).
 
+## Precision Note (Interop)
+
+The bundled `joltc` build uses single precision by default (`DOUBLE_PRECISION=OFF`), so `JPH_RVec3` maps to `float` on the managed side.
+
 ## System Registration
 
 Register `PhysicsSystem` after input/timer systems but before camera and rendering:
@@ -142,9 +157,10 @@ Register `PhysicsSystem` after input/timer systems but before camera and renderi
 world.AddSystem(Systems.InputMovementSystem);
 world.AddSystem(Systems.TimerSystem);
 world.AddSystem(Systems.PhysicsSystem);        // physics after input, before camera
-world.AddSystem(Systems.FreeCameraSystem);
 world.AddSystem(Systems.CameraFollowSystem);
 // ... remaining systems ...
 world.AddSystem(Systems.DebugColliderRenderSystem); // wireframe collider vis (before RenderSync)
 world.AddSystem(Systems.RenderSyncSystem);     // always last
 ```
+
+`FreeCameraSystem` can be inserted before `CameraFollowSystem` when you want debug fly-camera controls.
