@@ -2,7 +2,7 @@ namespace ECS
 {
     public static class GameConstants
     {
-        public static bool Debug = false;
+        public static bool Debug = true;
         public static float FreeCamSensitivity = 0.15f;
         public static float FreeCamSpeed = 5f;
 
@@ -10,6 +10,8 @@ namespace ECS
         public const float CameraPositionSharpness = 9f;
         public const float CameraTargetSharpness = 11f;
         public const float CameraSnapDistance = 0f;
+        public const bool CameraSmoothingTrace = false;
+        public const int CameraSmoothingTraceEveryNFrames = 60;
 
         public const int ShadowMapSize = 4096;
 

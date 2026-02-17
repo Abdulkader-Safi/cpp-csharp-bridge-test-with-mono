@@ -28,8 +28,20 @@ public static class Game
             Console.WriteLine("[Game] Player mesh load failed; using procedural capsule fallback.");
             playerMesh = NativeBridge.CreateCapsuleMesh(0.3f, 1.2f, 32, 16, new Color(0.2f, 0.4f, 1.0f));
         }
-        int player = world.SpawnMeshEntity(playerMesh, new Transform { Position = new Vec3(0f, 1.2f, 0f) });
-        world.AddComponent(player, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.6f, CapsuleRadius = 0.3f, DebugColor = Color.Blue });
+        int player = world.SpawnMeshEntity(
+            playerMesh,
+            new Transform
+            {
+                Position = new Vec3(0f, 1.2f, 0f)
+            }
+        );
+        world.AddComponent(player, new Collider
+        {
+            Shape = ShapeType.Capsule,
+            CapsuleHalfHeight = 0.58f,
+            CapsuleRadius = 0.12f,
+            DebugColor = Color.Blue
+        });
         world.AddComponent(player, new Rigidbody
         {
             MotionType = JPH_MotionType.Dynamic,
@@ -70,7 +82,7 @@ public static class Game
         );
 
         NativeBridge.SetAmbient(0.15f);
-        NativeBridge.SetShadowBias(0.0015f);
+        NativeBridge.SetShadowBias(0.001f);
         NativeBridge.SetShadowMapSize(GameConstants.ShadowMapSize);
 
         // --- Procedural primitives showcase ---

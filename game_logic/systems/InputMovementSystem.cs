@@ -9,6 +9,7 @@ namespace ECS
         const float GroundDeceleration = 60f;
         const float AirControlFactor = 0.35f;
         const float JumpGroundedVelocityEpsilon = 0.75f;
+        const float IdleHorizontalSleepVelocityEpsilon = 0.05f;
 
         static readonly IMovementCapability movementCapability_ =
             new MoveSpeedModifierCapabilityDecorator(
@@ -94,6 +95,17 @@ namespace ECS
                 }
 
                 // Apply movement and jump velocity.
+                bool shouldLetPhysicsSleep =
+                    grounded &&
+                    !command.HasMoveInput &&
+                    !wantsJump &&
+                    Math.Abs(newVx) < IdleHorizontalSleepVelocityEpsilon &&
+                    Math.Abs(newVz) < IdleHorizontalSleepVelocityEpsilon &&
+                    Math.Abs(finalVy) < JumpGroundedVelocityEpsilon;
+
+                if (shouldLetPhysicsSleep)
+                    continue;
+
                 PhysicsWorld.Instance.SetLinearVelocity(e, newVx, finalVy, newVz);
             }
         }

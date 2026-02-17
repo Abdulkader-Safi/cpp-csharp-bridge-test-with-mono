@@ -17,6 +17,7 @@ namespace ECS
         static readonly List<int> staleInterpolationKeys_ = new List<int>();
         const float InterpolationSnapDistance = 3.0f;
         const float RawPositionEpsilonSq = 0.000001f;
+        const float RestVelocityEpsilonSq = 0.01f * 0.01f;
 
         private static float LerpScalar(float from, float to, float t)
         {
@@ -91,6 +92,21 @@ namespace ECS
                 state.CurrentY = rawY;
                 state.CurrentZ = rawZ;
             }
+            else
+            {
+                // No new sample this frame.
+                // Collapse only when body is effectively at rest to prevent idle
+                // oscillation, but preserve interpolation while moving.
+                float vx, vy, vz;
+                PhysicsWorld.Instance.GetLinearVelocity(entityId, out vx, out vy, out vz);
+                float speedSq = vx * vx + vy * vy + vz * vz;
+                if (speedSq <= RestVelocityEpsilonSq)
+                {
+                    state.PreviousX = state.CurrentX;
+                    state.PreviousY = state.CurrentY;
+                    state.PreviousZ = state.CurrentZ;
+                }
+            }
 
             float alpha = PhysicsWorld.Instance.GetInterpolationAlpha();
             tr.Position.X = LerpScalar(state.PreviousX, state.CurrentX, alpha);
@@ -147,15 +163,7 @@ namespace ECS
                 PhysicsWorld.Instance.GetBodyPosition(rb._BodyId, out px, out py, out pz);
                 ApplyInterpolatedPosition(world, e, tr, px, py, pz);
 
-                if (isMovable)
-                {
-                    if (rb.MotionType == JPH_MotionType.Dynamic)
-                    {
-                        // Player dynamic mode: prevent tumbling and keep visual upright.
-                        PhysicsWorld.Instance.SetAngularVelocity(e, 0f, 0f, 0f);
-                    }
-                }
-                else
+                if (!isMovable)
                 {
                     // Non-player: sync rotation normally
                     JPH_Quat rot;

@@ -139,35 +139,9 @@ namespace ECS
             eyeX = state.EyeX;
             eyeY = state.EyeY;
             eyeZ = state.EyeZ;
-
-            float dirX = state.TargetX - state.EyeX;
-            float dirY = state.TargetY - state.EyeY;
-            float dirZ = state.TargetZ - state.EyeZ;
-            float dirLenSq = dirX * dirX + dirY * dirY + dirZ * dirZ;
-            if (dirLenSq < 0.000001f)
-            {
-                dirX = rawTargetX - rawEyeX;
-                dirY = rawTargetY - rawEyeY;
-                dirZ = rawTargetZ - rawEyeZ;
-                dirLenSq = dirX * dirX + dirY * dirY + dirZ * dirZ;
-            }
-
-            if (dirLenSq < 0.000001f)
-            {
-                targetX = state.TargetX;
-                targetY = state.TargetY;
-                targetZ = state.TargetZ;
-                return;
-            }
-
-            float invLen = 1f / (float)Math.Sqrt(dirLenSq);
-            dirX *= invLen;
-            dirY *= invLen;
-            dirZ *= invLen;
-
-            targetX = eyeX + dirX;
-            targetY = eyeY + dirY;
-            targetZ = eyeZ + dirZ;
+            targetX = state.TargetX;
+            targetY = state.TargetY;
+            targetZ = state.TargetZ;
         }
 
         public static void FreeCameraSystem(World world)
