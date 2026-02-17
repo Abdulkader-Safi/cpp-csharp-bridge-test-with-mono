@@ -157,6 +157,7 @@ namespace ECS
         public float LinearDamping = 0.05f;
         public float AngularDamping = 0.05f;
         public float GravityFactor = 1.0f;
+        public bool LockRotation = false;
     }
 
     public class Collider

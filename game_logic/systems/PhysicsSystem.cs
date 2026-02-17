@@ -19,13 +19,23 @@ namespace ECS
 
                 IntPtr shape = CreateShape(col);
                 if (shape == IntPtr.Zero) continue;
+                try
+                {
+                    uint bodyId;
+                    bool created = PhysicsWorld.Instance.TryCreateBody(
+                        e, shape, tr.Position.X, tr.Position.Y, tr.Position.Z,
+                        JPH_Quat.Identity, rb.MotionType,
+                        rb.Friction, rb.Restitution, rb.LinearDamping,
+                        rb.AngularDamping, rb.GravityFactor, out bodyId);
+                    if (!created) continue;
 
-                rb._BodyId = PhysicsWorld.Instance.CreateBody(
-                    e, shape, tr.Position.X, tr.Position.Y, tr.Position.Z,
-                    JPH_Quat.Identity, rb.MotionType,
-                    rb.Friction, rb.Restitution, rb.LinearDamping,
-                    rb.AngularDamping, rb.GravityFactor);
-                rb._BodyCreated = true;
+                    rb._BodyId = bodyId;
+                    rb._BodyCreated = true;
+                }
+                finally
+                {
+                    PhysicsBridge.JPH_Shape_Destroy(shape);
+                }
             }
 
             // Phase 2: Step physics simulation
@@ -39,16 +49,28 @@ namespace ECS
                 if (!PhysicsWorld.Instance.IsBodyActive(rb._BodyId)) continue;
 
                 var tr = world.GetComponent<Transform>(e);
+                bool isMovable = world.GetComponent<Movable>(e) != null;
 
+                // Sync position from Jolt
                 float px, py, pz;
                 PhysicsWorld.Instance.GetBodyPosition(rb._BodyId, out px, out py, out pz);
                 tr.Position.X = px;
                 tr.Position.Y = py;
                 tr.Position.Z = pz;
 
-                JPH_Quat rot;
-                PhysicsWorld.Instance.GetBodyRotation(rb._BodyId, out rot);
-                QuatToEulerDeg(rot, out tr.Rotation.X, out tr.Rotation.Y, out tr.Rotation.Z);
+                if (isMovable)
+                {
+                    // Player: zero angular velocity to prevent tumbling,
+                    // and don't sync rotation back (keep visual upright)
+                    PhysicsWorld.Instance.SetAngularVelocity(e, 0f, 0f, 0f);
+                }
+                else
+                {
+                    // Non-player: sync rotation normally
+                    JPH_Quat rot;
+                    PhysicsWorld.Instance.GetBodyRotation(rb._BodyId, out rot);
+                    QuatToEulerDeg(rot, out tr.Rotation.X, out tr.Rotation.Y, out tr.Rotation.Z);
+                }
             }
         }
 

@@ -20,6 +20,7 @@ namespace ECS
         public const int KEY_E = 69;
         public const int KEY_R = 82;
         public const int KEY_F = 70;
+        public const int KEY_SPACE = 32;
         public const int KEY_ESCAPE = 256;
         public const int KEY_TAB = 258;
         public const int KEY_0 = 48;

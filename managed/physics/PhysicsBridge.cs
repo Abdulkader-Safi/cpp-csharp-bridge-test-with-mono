@@ -132,9 +132,11 @@ namespace ECS
         [DllImport(LIB)] public static extern void JPH_BodyCreationSettings_SetLinearDamping(IntPtr settings, float value);
         [DllImport(LIB)] public static extern void JPH_BodyCreationSettings_SetAngularDamping(IntPtr settings, float value);
         [DllImport(LIB)] public static extern void JPH_BodyCreationSettings_SetGravityFactor(IntPtr settings, float value);
+        [DllImport(LIB)] public static extern void JPH_BodyCreationSettings_SetAllowedDOFs(IntPtr settings, int value);
 
         // Body interface - create/destroy
         [DllImport(LIB)] public static extern uint JPH_BodyInterface_CreateAndAddBody(IntPtr bodyInterface, IntPtr settings, int activationMode);
+        [DllImport(LIB)] public static extern bool JPH_BodyInterface_IsAdded(IntPtr bodyInterface, uint bodyID);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_RemoveBody(IntPtr bodyInterface, uint bodyID);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_DestroyBody(IntPtr bodyInterface, uint bodyID);
 
@@ -146,6 +148,8 @@ namespace ECS
         // Body interface - velocity
         [DllImport(LIB)] public static extern void JPH_BodyInterface_SetLinearVelocity(IntPtr bodyInterface, uint bodyID, ref JPH_Vec3 velocity);
         [DllImport(LIB)] public static extern void JPH_BodyInterface_GetLinearVelocity(IntPtr bodyInterface, uint bodyID, out JPH_Vec3 velocity);
+        [DllImport(LIB)] public static extern void JPH_BodyInterface_SetAngularVelocity(IntPtr bodyInterface, uint bodyID, ref JPH_Vec3 velocity);
+        [DllImport(LIB)] public static extern void JPH_BodyInterface_GetAngularVelocity(IntPtr bodyInterface, uint bodyID, out JPH_Vec3 velocity);
 
         // Body interface - forces
         [DllImport(LIB)] public static extern void JPH_BodyInterface_AddForce(IntPtr bodyInterface, uint bodyID, ref JPH_Vec3 force);

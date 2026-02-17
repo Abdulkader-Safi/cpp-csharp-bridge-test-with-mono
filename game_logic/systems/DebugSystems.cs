@@ -1,9 +1,51 @@
+using System;
 using System.Collections.Generic;
 
 namespace ECS
 {
     public static partial class Systems
     {
+        private struct DebugMeshKey : IEquatable<DebugMeshKey>
+        {
+            public int Shape;
+            public int P1;
+            public int P2;
+            public int P3;
+            public int P4;
+            public int R;
+            public int G;
+            public int B;
+
+            public bool Equals(DebugMeshKey other)
+            {
+                return Shape == other.Shape &&
+                       P1 == other.P1 && P2 == other.P2 &&
+                       P3 == other.P3 && P4 == other.P4 &&
+                       R == other.R && G == other.G && B == other.B;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is DebugMeshKey && Equals((DebugMeshKey)obj);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int hash = Shape;
+                    hash = hash * 397 ^ P1;
+                    hash = hash * 397 ^ P2;
+                    hash = hash * 397 ^ P3;
+                    hash = hash * 397 ^ P4;
+                    hash = hash * 397 ^ R;
+                    hash = hash * 397 ^ G;
+                    hash = hash * 397 ^ B;
+                    return hash;
+                }
+            }
+        }
+
         private static bool wasF3Pressed_ = false;
 
         public static void DebugOverlaySystem(World world)
@@ -20,7 +62,7 @@ namespace ECS
 
         // Debug collider visualization — tracks debug renderer entity IDs per ECS entity
         private static Dictionary<int, int> debugColliderEntities_ = new Dictionary<int, int>();
-        private static Dictionary<int, int> debugColliderMeshes_ = new Dictionary<int, int>();
+        private static Dictionary<DebugMeshKey, int> debugMeshCache_ = new Dictionary<DebugMeshKey, int>();
         private static bool wasDebugOn_ = false;
 
         public static void DebugColliderRenderSystem(World world)
@@ -32,7 +74,6 @@ namespace ECS
             {
                 NativeBridge.ClearDebugEntities();
                 debugColliderEntities_.Clear();
-                debugColliderMeshes_.Clear();
             }
             wasDebugOn_ = debugOn;
 
@@ -51,7 +92,6 @@ namespace ECS
             {
                 NativeBridge.RemoveDebugEntity(debugColliderEntities_[id]);
                 debugColliderEntities_.Remove(id);
-                debugColliderMeshes_.Remove(id);
             }
 
             foreach (int e in entities)
@@ -65,14 +105,19 @@ namespace ECS
                 // Create debug entity if not tracked
                 if (!debugColliderEntities_.ContainsKey(e))
                 {
-                    int meshId = CreateColliderMesh(col, col.DebugColor);
-                    if (meshId < 0) continue;
+                    DebugMeshKey key = BuildDebugMeshKey(col, col.DebugColor);
+                    int meshId;
+                    if (!debugMeshCache_.TryGetValue(key, out meshId))
+                    {
+                        meshId = CreateColliderMesh(col, col.DebugColor);
+                        if (meshId < 0) continue;
+                        debugMeshCache_[key] = meshId;
+                    }
 
                     int debugId = NativeBridge.CreateDebugEntity(meshId);
                     if (debugId < 0) continue;
 
                     debugColliderEntities_[e] = debugId;
-                    debugColliderMeshes_[e] = meshId;
                 }
 
                 // Compute transform: position from Transform, scale from collider dimensions
@@ -99,6 +144,47 @@ namespace ECS
                 default:
                     return -1;
             }
+        }
+
+        private static int Quantize(float value)
+        {
+            return (int)Math.Round(value * 10000f, MidpointRounding.AwayFromZero);
+        }
+
+        private static DebugMeshKey BuildDebugMeshKey(Collider col, Color color)
+        {
+            var key = new DebugMeshKey();
+            key.Shape = (int)col.Shape;
+            key.R = Quantize(color.R);
+            key.G = Quantize(color.G);
+            key.B = Quantize(color.B);
+
+            switch (col.Shape)
+            {
+                case ShapeType.Box:
+                    key.P1 = Quantize(col.BoxHalfExtents.X * 2f);
+                    key.P2 = Quantize(col.BoxHalfExtents.Y * 2f);
+                    key.P3 = Quantize(col.BoxHalfExtents.Z * 2f);
+                    break;
+                case ShapeType.Sphere:
+                    key.P1 = Quantize(col.SphereRadius);
+                    key.P2 = 16;
+                    key.P3 = 8;
+                    break;
+                case ShapeType.Capsule:
+                    key.P1 = Quantize(col.CapsuleRadius);
+                    key.P2 = Quantize(col.CapsuleHalfHeight * 2f);
+                    key.P3 = 16;
+                    key.P4 = 8;
+                    break;
+                case ShapeType.Cylinder:
+                    key.P1 = Quantize(col.CylinderRadius);
+                    key.P2 = Quantize(col.CylinderHalfHeight * 2f);
+                    key.P3 = 16;
+                    break;
+            }
+
+            return key;
         }
     }
 }

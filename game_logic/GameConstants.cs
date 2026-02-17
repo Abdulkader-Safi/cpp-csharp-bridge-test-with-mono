@@ -11,5 +11,8 @@ namespace ECS
         public const int KEY_F3 = 292;
 
         public const int movSpeed = 2;
+
+        public const float PlayerMoveSpeed = 5f;
+        public const float JumpForce = 5f;
     }
 }
