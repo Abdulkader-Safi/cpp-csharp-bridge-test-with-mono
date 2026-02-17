@@ -15,4 +15,5 @@ game_logic/bin/
 game_logic/obj/
 
 native/joltc/out/
-__cmake_systeminformation/CMakeFiles/CMakeScratch/TryCompile-7u69JU/CMakeFiles/cmTC_65f2c.dir/CMakeCCompilerABI.c.o.d
+__cmake_systeminformation/
+**/CMakeFiles/CMakeScratch/

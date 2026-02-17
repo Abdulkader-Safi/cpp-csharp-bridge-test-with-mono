@@ -9,7 +9,8 @@
     "format": "prettier --write .",
     "lint": "eslint .",
     "preview": "rspress preview",
-    "rsync": "rsync -azP $(pwd)/ safi:/var/www/safi-engine.abdulkadersafi.com --exclude .git/ --exclude node_modules/ --exclude dist/ --exclude .vscode/ --exclude .idea/ --exclude doc_build/"
+    "rsync": "rsync -azP $(pwd)/ safi:/var/www/safi-engine.abdulkadersafi.com --exclude .git/ --exclude node_modules/ --exclude dist/ --exclude .vscode/ --exclude .idea/ --exclude doc_build/",
+    "setup": "bun run build ; pm2 reload SafiEngine"
   },
   "dependencies": {
     "@rspress/core": "^2.0.2"
