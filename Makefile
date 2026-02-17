@@ -12,6 +12,7 @@ EXE = $(BUILD_DIR)/Program.exe
 # Viewer config
 VIEWER_DYLIB = $(BUILD_DIR)/librenderer.dylib
 VIEWER_EXE = $(BUILD_DIR)/Viewer.exe
+NATIVE_TEST_EXE = $(BUILD_DIR)/renderer_smoke_tests
 MANAGED_CS = managed/runtime/Viewer.cs managed/core/World.cs managed/core/Components.cs \
              managed/core/Scripting.cs \
              managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
@@ -88,6 +89,11 @@ $(VIEWER_DYLIB): native/renderer/renderer.cpp native/renderer/vulkan_init.cpp na
 	cmake --build $(NATIVE_BUILD)
 	@ln -sf $(NATIVE_BUILD)/compile_commands.json compile_commands.json
 
+$(NATIVE_TEST_EXE): native/tests/renderer_smoke_tests.cpp native/CMakeLists.txt native/renderer.h native/scene/entity.cpp native/scene/mesh.cpp
+	cmake -S native -B $(NATIVE_BUILD) -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+	cmake --build $(NATIVE_BUILD) --target renderer_smoke_tests
+	@ln -sf $(NATIVE_BUILD)/compile_commands.json compile_commands.json
+
 $(PHYSICS_DYLIB): native/joltc/CMakeLists.txt
 	cmake -S native/joltc -B $(PHYSICS_BUILD) \
 		-DJPH_BUILD_SHARED=ON \
@@ -125,6 +131,8 @@ GAMELOGIC_DLL = $(BUILD_DIR)/GameLogic.dll
 
 VIEWERDEV_CS = managed/runtime/Viewer.cs managed/runtime/HotReload.cs
 VIEWERDEV_EXE = $(BUILD_DIR)/ViewerDev.exe
+TEST_CS = tests/EngineSmokeTests.cs $(ENGINE_CS)
+TEST_EXE = $(BUILD_DIR)/EngineSmokeTests.exe
 
 $(ENGINE_DLL): $(ENGINE_CS) | $(BUILD_DIR)
 	$(MCS) -target:library -out:$@ $(ENGINE_CS)
@@ -135,9 +143,18 @@ $(GAMELOGIC_DLL): $(GAMELOGIC_CS) $(ENGINE_DLL) | $(BUILD_DIR)
 $(VIEWERDEV_EXE): $(VIEWERDEV_CS) $(ENGINE_DLL) $(GAMELOGIC_DLL) | $(BUILD_DIR)
 	$(MCS) -define:HOT_RELOAD -r:$(ENGINE_DLL) -r:$(GAMELOGIC_DLL) -out:$@ $(VIEWERDEV_CS)
 
+$(TEST_EXE): $(TEST_CS) | $(BUILD_DIR)
+	$(MCS) -out:$@ $(TEST_CS)
+
 dev: shaders $(VIEWER_DYLIB) $(PHYSICS_DYLIB) $(ENGINE_DLL) $(GAMELOGIC_DLL) $(VIEWERDEV_EXE)
 	DYLD_LIBRARY_PATH=$(BUILD_DIR):/opt/homebrew/lib VK_ICD_FILENAMES=$(VK_ICD) \
 		MONO_PATH=$(BUILD_DIR) mono $(VIEWERDEV_EXE)
+
+test: $(TEST_EXE)
+	mono $(TEST_EXE)
+
+test-native: $(NATIVE_TEST_EXE)
+	DYLD_LIBRARY_PATH=$(BUILD_DIR):/opt/homebrew/lib $(NATIVE_TEST_EXE)
 
 # --- CLI install ---
 
@@ -184,9 +201,11 @@ help:
 	@echo "  viewer       Build Vulkan glTF viewer (shaders + native lib + C# exe)"
 	@echo "  dev          Build and run with hot reload (edit C# game logic live)"
 	@echo "  app          Build macOS .app bundle (requires Mono installed)"
+	@echo "  test         Run managed engine smoke tests"
+	@echo "  test-native  Run native C++ renderer smoke tests"
 	@echo "  shaders      Compile GLSL shaders to SPIR-V"
 	@echo "  clean        Remove build artifacts"
 	@echo "  install      Build engine and install safi CLI to ~/.safi-engine/"
 	@echo "  help         Show this help message"
 
-.PHONY: all run clean help shaders viewer app dev install
+.PHONY: all run clean help shaders viewer app dev install test test-native

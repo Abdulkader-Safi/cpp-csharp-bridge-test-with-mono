@@ -37,3 +37,22 @@ set_target_properties(renderer PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../build"
     OUTPUT_NAME "renderer"
 )
+
+add_executable(renderer_smoke_tests
+    tests/renderer_smoke_tests.cpp
+)
+
+target_include_directories(renderer_smoke_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(renderer_smoke_tests PRIVATE
+    renderer
+    Vulkan::Vulkan
+    glfw
+    glm::glm
+)
+
+set_target_properties(renderer_smoke_tests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../build"
+)
