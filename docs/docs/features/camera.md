@@ -60,7 +60,36 @@ Press **TAB** to toggle between modes. The toggle is edge-detected (fires once p
 3. In third-person mode, the camera position is computed as: entity position + spherical offset
 4. In first-person mode, the camera is at entity position + `EyeHeight`, looking along the yaw/pitch direction
 5. Pitch is clamped to [-89, 89] degrees to prevent gimbal lock
-6. The view matrix is set via `NativeBridge.SetCamera()`
+6. Eye/target are smoothed with frame-rate-independent exponential damping
+7. The view matrix is set via `NativeBridge.SetCamera()`
+
+## Smooth Interpolation
+
+`CameraFollowSystem` smooths gameplay camera movement using exponential damping (not fixed-per-frame lerp), so the feel stays consistent across different frame rates.
+
+The smoothing runs for:
+
+- third-person orbit camera follow
+- first-person camera follow
+- mode transitions when pressing TAB
+
+Free camera (`FreeCameraSystem`) is intentionally not smoothed for debugging precision.
+
+### Smoothing Configuration
+
+Smoothing is controlled in `GameConstants`:
+
+```csharp
+public static bool CameraSmoothEnabled = true;
+public const float CameraPositionSharpness = 12f;
+public const float CameraTargetSharpness = 14f;
+public const float CameraSnapDistance = 6f;
+```
+
+- `CameraSmoothEnabled`: turns smoothing on/off
+- `CameraPositionSharpness`: responsiveness for eye position smoothing (higher = snappier)
+- `CameraTargetSharpness`: responsiveness for look target smoothing
+- `CameraSnapDistance`: if raw and smoothed eye diverge beyond this distance (teleports), camera snaps to prevent long catch-up lag
 
 ## Mouse Look
 

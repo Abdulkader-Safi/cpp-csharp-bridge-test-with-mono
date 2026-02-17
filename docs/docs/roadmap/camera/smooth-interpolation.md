@@ -1,14 +1,22 @@
 # Smooth Interpolation
 
-:::info Planned
-This feature is not yet implemented.
+:::tip Implemented
+Gameplay camera smoothing is now implemented in `CameraFollowSystem`.
 :::
 
-Lerp position and rotation for smooth camera transitions.
+Smooth transitions are achieved with frame-rate-independent exponential damping on camera eye and look target.
 
-## Planned Scope
+## Current Behavior
 
-- Linear interpolation (lerp) for position
-- Spherical linear interpolation (slerp) for rotation
-- Configurable smoothing speed
-- Transition between camera modes (orbit to FPS, cutscenes)
+- Applies to first-person and third-person gameplay camera
+- Smooths TAB mode transitions naturally
+- Uses configurable sharpness values in `GameConstants`
+- Includes snap distance protection for large jumps/teleports
+- Leaves debug free camera unsmoothed for precision
+
+## Tunables
+
+- `GameConstants.CameraSmoothEnabled`
+- `GameConstants.CameraPositionSharpness`
+- `GameConstants.CameraTargetSharpness`
+- `GameConstants.CameraSnapDistance`

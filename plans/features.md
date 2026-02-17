@@ -96,7 +96,7 @@
 - [x] **First-person camera** — Camera at entity eye position, no orbit
 - [x] **Third-person camera** — Follow behind entity with wall collision avoidance
 - [ ] **Camera shake** — Screen shake on impacts/explosions
-- [ ] **Smooth interpolation** — Lerp position/rotation for smooth transitions
+- [x] **Smooth interpolation** — Damped interpolation for smooth gameplay camera transitions
 
 ### 9. AI / Gameplay
 
