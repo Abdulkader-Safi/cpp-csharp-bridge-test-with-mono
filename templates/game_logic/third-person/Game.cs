@@ -26,7 +26,7 @@ public static class Game
         );
 
         NativeBridge.SetAmbient(0.18f);
-        NativeBridge.SetShadowBias(0.003f);
+        NativeBridge.SetShadowBias(0.0015f);
         NativeBridge.SetShadowMapSize(GameConstants.ShadowMapSize);
 
         // Ground (visual + physics)
@@ -58,6 +58,7 @@ public static class Game
             LockRotation = true
         });
         world.AddComponent(player, new Movable { Speed = GameConstants.PlayerMoveSpeed });
+        world.AddComponent(player, new MoveSpeedModifier { Multiplier = 1f });
         world.AddComponent(player, new Camera
         {
             Mode = CameraMode.ThirdPerson,
@@ -83,16 +84,9 @@ public static class Game
 
         PhysicsWorld.Instance.OptimizeBroadPhase();
 
-        // Register systems (RenderSync must stay last)
-        world.AddSystem(Systems.InputMovementSystem);
-        world.AddSystem(Systems.TimerSystem);
-        world.AddSystem(Systems.PhysicsSystem);
-        // world.AddSystem(Systems.FreeCameraSystem); // Optional debug fly camera (0/1)
-        world.AddSystem(Systems.CameraFollowSystem);
-        world.AddSystem(Systems.LightSyncSystem);
-        world.AddSystem(Systems.HierarchyTransformSystem);
-        world.AddSystem(Systems.DebugOverlaySystem);
-        world.AddSystem(Systems.DebugColliderRenderSystem);
-        world.AddSystem(Systems.RenderSyncSystem);
+        // Register systems via feature modules (hybrid ECS composition).
+        IFeatureModule[] modules = GameFeatureModules.CreateDefault();
+        for (int i = 0; i < modules.Length; i++)
+            modules[i].Register(world);
     }
 }

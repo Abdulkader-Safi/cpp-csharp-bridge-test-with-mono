@@ -20,7 +20,9 @@ var world = new World();
 | `T GetComponent<T>(int entity)`                        | Get a component (returns `null` if missing)                                                              |
 | `bool HasComponent<T>(int entity)`                     | Check if an entity has a component                                                                       |
 | `List<int> Query(params Type[] types)`                 | Find all entities with **all** given component types                                                     |
-| `void AddSystem(Action<World> system)`                 | Register a system function                                                                               |
+| `void AddSystem(Action<World> system)`                 | Register a system function (compatibility overload)                                                     |
+| `void AddSystem(string name, Action<World> system)`    | Register a named system function                                                                         |
+| `void AddSystem(IGameSystem system)`                   | Register a class-based system (recommended)                                                              |
 | `void RunSystems()`                                    | Execute all registered systems in order                                                                  |
 
 ## Properties
@@ -52,4 +54,14 @@ world.RunSystems();
 
 // Destroy
 world.Despawn(enemy);
+```
+
+## Recommended Style
+
+Use `IFeatureModule` to group registration and `IGameSystem` decorators for cross-cutting behavior:
+
+```csharp
+IFeatureModule[] modules = GameFeatureModules.CreateDefault();
+for (int i = 0; i < modules.Length; i++)
+    modules[i].Register(world);
 ```

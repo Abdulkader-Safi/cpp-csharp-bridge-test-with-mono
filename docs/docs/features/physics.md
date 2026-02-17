@@ -151,16 +151,15 @@ The bundled `joltc` build uses single precision by default (`DOUBLE_PRECISION=OF
 
 ## System Registration
 
-Register `PhysicsSystem` after input/timer systems but before camera and rendering:
+Register `PhysicsSystem` in your core gameplay feature module, then compose modules from `Game.Setup`:
 
 ```csharp
-world.AddSystem(Systems.InputMovementSystem);
-world.AddSystem(Systems.TimerSystem);
-world.AddSystem(Systems.PhysicsSystem);        // physics after input, before camera
-world.AddSystem(Systems.CameraFollowSystem);
-// ... remaining systems ...
-world.AddSystem(Systems.DebugColliderRenderSystem); // wireframe collider vis (before RenderSync)
-world.AddSystem(Systems.RenderSyncSystem);     // always last
+public void Register(World world)
+{
+    world.AddSystem(FeatureSystemFactory.Safe("InputMovementSystem", Systems.InputMovementSystem));
+    world.AddSystem(FeatureSystemFactory.Safe("TimerSystem", Systems.TimerSystem));
+    world.AddSystem(FeatureSystemFactory.Safe("PhysicsSystem", Systems.PhysicsSystem)); // physics after input
+}
 ```
 
-`FreeCameraSystem` can be inserted before `CameraFollowSystem` when you want debug fly-camera controls.
+Keep `RenderSyncSystem` in the final render module so transform sync always runs last.

@@ -13,9 +13,12 @@ EXE = $(BUILD_DIR)/Program.exe
 VIEWER_DYLIB = $(BUILD_DIR)/librenderer.dylib
 VIEWER_EXE = $(BUILD_DIR)/Viewer.exe
 MANAGED_CS = managed/runtime/Viewer.cs managed/core/World.cs managed/core/Components.cs \
+             managed/core/Scripting.cs \
              managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
              managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/features/GameFeatureModules.cs \
+    game_logic/systems/MovementCapabilities.cs \
     game_logic/systems/InputMovementSystem.cs \
     game_logic/systems/TimerSystem.cs \
     game_logic/systems/PhysicsSystem.cs \
@@ -112,6 +115,7 @@ app: viewer
 # --- Dev mode (hot reload) ---
 
 ENGINE_CS = managed/core/World.cs managed/core/Components.cs \
+            managed/core/Scripting.cs \
             managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
             managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 ENGINE_DLL = $(BUILD_DIR)/Engine.dll

@@ -126,6 +126,11 @@ namespace ECS
         public float Speed = 90f;
     }
 
+    public class MoveSpeedModifier
+    {
+        public float Multiplier = 1f;
+    }
+
     public class Light
     {
         public LightType Type = LightType.Directional;

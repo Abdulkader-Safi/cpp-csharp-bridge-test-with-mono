@@ -7,8 +7,27 @@ public static class Game
     {
         PhysicsWorld.Instance.Init();
 
-        // Spawn movable player as a procedural blue capsule (test-friendly, no model dependency).
-        int playerMesh = NativeBridge.CreateCapsuleMesh(0.3f, 1.2f, 32, 16, new Color(0.2f, 0.4f, 1.0f));
+
+        int playerMesh = -1;
+        string[] playerMeshCandidates = new string[]
+        {
+            "models/AnimationLibrary_Godot_Standard.glb"
+        };
+        for (int i = 0; i < playerMeshCandidates.Length; i++)
+        {
+            int loadedMeshId = NativeBridge.LoadMesh(playerMeshCandidates[i]);
+            if (loadedMeshId >= 0)
+            {
+                playerMesh = loadedMeshId;
+                Console.WriteLine("[Game] Player mesh loaded: " + playerMeshCandidates[i]);
+                break;
+            }
+        }
+        if (playerMesh < 0)
+        {
+            Console.WriteLine("[Game] Player mesh load failed; using procedural capsule fallback.");
+            playerMesh = NativeBridge.CreateCapsuleMesh(0.3f, 1.2f, 32, 16, new Color(0.2f, 0.4f, 1.0f));
+        }
         int player = world.SpawnMeshEntity(playerMesh, new Transform { Position = new Vec3(0f, 1.2f, 0f) });
         world.AddComponent(player, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.6f, CapsuleRadius = 0.3f, DebugColor = Color.Blue });
         world.AddComponent(player, new Rigidbody
@@ -21,6 +40,7 @@ public static class Game
             LockRotation = true
         });
         world.AddComponent(player, new Movable { Speed = GameConstants.PlayerMoveSpeed });
+        world.AddComponent(player, new MoveSpeedModifier { Multiplier = 1f });
         world.AddComponent(player, new Camera());
 
         // Nearby static collision markers so movement/collision is easy to verify.
@@ -50,7 +70,7 @@ public static class Game
         );
 
         NativeBridge.SetAmbient(0.15f);
-        NativeBridge.SetShadowBias(0.003f);
+        NativeBridge.SetShadowBias(0.0015f);
         NativeBridge.SetShadowMapSize(GameConstants.ShadowMapSize);
 
         // --- Procedural primitives showcase ---
@@ -100,16 +120,9 @@ public static class Game
 
         PhysicsWorld.Instance.OptimizeBroadPhase();
 
-        // Register systems (order matters - RenderSync always last)
-        world.AddSystem(Systems.InputMovementSystem);
-        world.AddSystem(Systems.TimerSystem);
-        world.AddSystem(Systems.PhysicsSystem);
-        // world.AddSystem(Systems.FreeCameraSystem);
-        world.AddSystem(Systems.CameraFollowSystem);
-        world.AddSystem(Systems.LightSyncSystem);
-        world.AddSystem(Systems.HierarchyTransformSystem);
-        world.AddSystem(Systems.DebugOverlaySystem);
-        world.AddSystem(Systems.DebugColliderRenderSystem);
-        world.AddSystem(Systems.RenderSyncSystem);
+        // Register systems via feature modules (hybrid ECS composition).
+        IFeatureModule[] modules = GameFeatureModules.CreateDefault();
+        for (int i = 0; i < modules.Length; i++)
+            modules[i].Register(world);
     }
 }

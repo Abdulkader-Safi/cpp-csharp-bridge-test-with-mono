@@ -38,20 +38,14 @@ public static class Game
         int boxMesh = NativeBridge.CreateBoxMesh(1f, 1f, 1f, new Color(0.8f, 0.2f, 0.2f));
         int box = world.SpawnMeshEntity(boxMesh, new Transform { Position = new Vec3(0f, -0.5f, -3f) });
         world.AddComponent(box, new Movable { Speed = 90f });
+        world.AddComponent(box, new MoveSpeedModifier { Multiplier = 1f });
         world.AddComponent(box, new Camera());
 
         PhysicsWorld.Instance.OptimizeBroadPhase();
 
-        // Register systems (order matters — RenderSync always last)
-        world.AddSystem(Systems.InputMovementSystem);
-        world.AddSystem(Systems.TimerSystem);
-        world.AddSystem(Systems.PhysicsSystem);
-        world.AddSystem(Systems.FreeCameraSystem);
-        world.AddSystem(Systems.CameraFollowSystem);
-        world.AddSystem(Systems.LightSyncSystem);
-        world.AddSystem(Systems.HierarchyTransformSystem);
-        world.AddSystem(Systems.DebugOverlaySystem);
-        world.AddSystem(Systems.DebugColliderRenderSystem);
-        world.AddSystem(Systems.RenderSyncSystem);
+        // Register systems via feature modules (hybrid ECS composition).
+        IFeatureModule[] modules = GameFeatureModules.CreateDefault();
+        for (int i = 0; i < modules.Length; i++)
+            modules[i].Register(world);
     }
 }

@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="core/World.cs" />
+    <Compile Include="core/Scripting.cs" />
     <Compile Include="core/Components.cs" />
     <Compile Include="core/FreeCameraState.cs" />
     <Compile Include="rendering/NativeBridge.cs" />

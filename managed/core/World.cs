@@ -3,18 +3,12 @@ using System.Collections.Generic;
 
 namespace ECS
 {
-    internal class NamedSystem
-    {
-        public string Name;
-        public Action<World> Action;
-    }
-
     public class World
     {
         private int nextEntityId_ = 0;
         private readonly HashSet<int> aliveEntities_ = new HashSet<int>();
         private readonly Dictionary<string, Dictionary<int, object>> components_ = new Dictionary<string, Dictionary<int, object>>();
-        private readonly List<NamedSystem> systems_ = new List<NamedSystem>();
+        private readonly List<IGameSystem> systems_ = new List<IGameSystem>();
 
         // Time tracking (computed on native side via glfwGetTime)
         public float DeltaTime { get; private set; } = 0.016f;
@@ -166,7 +160,20 @@ namespace ECS
 
         public void AddSystem(Action<World> system)
         {
-            systems_.Add(new NamedSystem { Name = system.Method.Name, Action = system });
+            if (system == null) throw new ArgumentNullException("system");
+            AddSystem(new DelegateGameSystem(system.Method.Name, system));
+        }
+
+        public void AddSystem(string name, Action<World> system)
+        {
+            if (system == null) throw new ArgumentNullException("system");
+            AddSystem(new DelegateGameSystem(name, system));
+        }
+
+        public void AddSystem(IGameSystem system)
+        {
+            if (system == null) throw new ArgumentNullException("system");
+            systems_.Add(system);
         }
 
         public void UpdateTime()
@@ -180,7 +187,7 @@ namespace ECS
         {
             foreach (var sys in systems_)
             {
-                sys.Action(this);
+                sys.Update(this);
             }
         }
 
@@ -212,17 +219,37 @@ namespace ECS
 
         public int ReloadSystems(Dictionary<string, Action<World>> newMethods)
         {
+            if (newMethods == null || newMethods.Count == 0)
+                return 0;
+
             int swapped = 0;
             for (int i = 0; i < systems_.Count; i++)
             {
-                Action<World> replacement;
-                if (newMethods.TryGetValue(systems_[i].Name, out replacement))
-                {
-                    systems_[i].Action = replacement;
+                if (TryReplaceSystem(systems_[i], newMethods))
                     swapped++;
-                }
             }
             return swapped;
+        }
+
+        private static bool TryReplaceSystem(IGameSystem system, Dictionary<string, Action<World>> newMethods)
+        {
+            var delegateSystem = system as DelegateGameSystem;
+            if (delegateSystem != null)
+            {
+                Action<World> replacement;
+                if (newMethods.TryGetValue(delegateSystem.Name, out replacement))
+                {
+                    delegateSystem.ReplaceAction(replacement);
+                    return true;
+                }
+                return false;
+            }
+
+            var decorated = system as IGameSystemDecorator;
+            if (decorated != null && decorated.Inner != null)
+                return TryReplaceSystem(decorated.Inner, newMethods);
+
+            return false;
         }
     }
 }

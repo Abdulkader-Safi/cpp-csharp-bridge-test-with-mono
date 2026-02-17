@@ -127,6 +127,19 @@ world.AddComponent(entity, new Movable { Speed = 2.0f });
 
 `Speed` controls horizontal move speed (units/second). The default `InputMovementSystem` uses camera-relative `WASD` movement and jump (`SPACE`) with physics.
 
+### MoveSpeedModifier
+
+Optional multiplier component consumed by movement capability decorators.
+
+```csharp
+world.AddComponent(entity, new MoveSpeedModifier { Multiplier = 0.5f }); // slow
+world.AddComponent(entity, new MoveSpeedModifier { Multiplier = 1.5f }); // haste
+```
+
+| Field        | Description                                      |
+| ------------ | ------------------------------------------------ |
+| `Multiplier` | Scalar applied to resolved movement velocity      |
+
 ### Camera
 
 Attaches an orbiting camera to an entity. See the [Camera feature page](../features/camera.md) for full details.

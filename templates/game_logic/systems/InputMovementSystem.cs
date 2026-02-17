@@ -4,6 +4,9 @@ namespace ECS
 {
     public static partial class Systems
     {
+        static readonly IRotationCapability rotationCapability_ =
+            new MoveSpeedRotationDecorator(new ArrowKeyRotationCapability());
+
         public static void InputMovementSystem(World world)
         {
             if (FreeCameraState.IsActive) return;
@@ -13,24 +16,9 @@ namespace ECS
             {
                 var mov = world.GetComponent<Movable>(e);
                 var tr = world.GetComponent<Transform>(e);
-
-                float moveStep = mov.Speed * world.DeltaTime;
-
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_LEFT) ||
-                    NativeBridge.IsKeyPressed(NativeBridge.KEY_A))
-                    tr.Rotation.Y -= moveStep;
-
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_RIGHT) ||
-                    NativeBridge.IsKeyPressed(NativeBridge.KEY_D))
-                    tr.Rotation.Y += moveStep;
-
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_UP) ||
-                    NativeBridge.IsKeyPressed(NativeBridge.KEY_W))
-                    tr.Rotation.X -= moveStep;
-
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_DOWN) ||
-                    NativeBridge.IsKeyPressed(NativeBridge.KEY_S))
-                    tr.Rotation.X += moveStep;
+                RotationCommand command = rotationCapability_.Resolve(world, e, mov);
+                tr.Rotation.X += command.DeltaPitchDeg;
+                tr.Rotation.Y += command.DeltaYawDeg;
             }
         }
     }

@@ -102,9 +102,12 @@ The Makefile uses two separate file lists — engine code and game logic — com
 
 ```makefile
 MANAGED_CS = managed/runtime/Viewer.cs managed/core/World.cs managed/core/Components.cs \
+             managed/core/Scripting.cs \
              managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
              managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 GAMELOGIC_CS_FILES = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/features/GameFeatureModules.cs \
+    game_logic/systems/MovementCapabilities.cs \
     game_logic/systems/InputMovementSystem.cs \
     game_logic/systems/TimerSystem.cs \
     game_logic/systems/PhysicsSystem.cs \
@@ -130,14 +133,17 @@ The repo includes `SaFiEngine.sln` (repo root) and `managed/SaFiEngine.csproj` f
 `make dev` splits C# into three assemblies for live code reloading:
 
 ```makefile
-# Engine (stable) — World, Components, NativeBridge, FreeCameraState, PhysicsBridge, PhysicsWorld
+# Engine (stable) — World, Scripting contracts, Components, NativeBridge, FreeCameraState, PhysicsBridge, PhysicsWorld
 ENGINE_CS = managed/core/World.cs managed/core/Components.cs \
+            managed/core/Scripting.cs \
             managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
             managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs
 ENGINE_DLL = $(BUILD_DIR)/Engine.dll
 
-# Game logic (hot-reloadable) — Game.cs, GameConstants.cs, systems/*.cs
+# Game logic (hot-reloadable) — Game.cs, GameConstants.cs, feature modules, systems/*.cs
 GAMELOGIC_CS = game_logic/Game.cs game_logic/GameConstants.cs \
+    game_logic/features/GameFeatureModules.cs \
+    game_logic/systems/MovementCapabilities.cs \
     game_logic/systems/InputMovementSystem.cs \
     game_logic/systems/TimerSystem.cs \
     game_logic/systems/PhysicsSystem.cs \
@@ -153,11 +159,11 @@ VIEWERDEV_CS = managed/runtime/Viewer.cs managed/runtime/HotReload.cs
 VIEWERDEV_EXE = $(BUILD_DIR)/ViewerDev.exe
 ```
 
-| Assembly        | Contents                                                                      | Reloadable? |
-| --------------- | ----------------------------------------------------------------------------- | ----------- |
-| `Engine.dll`    | World, Components, NativeBridge, FreeCameraState, PhysicsBridge, PhysicsWorld | No          |
-| `GameLogic.dll` | Game.cs, GameConstants.cs, systems/\*.cs                                      | Yes         |
-| `ViewerDev.exe` | Viewer.cs + HotReload.cs (compiled with `-define:HOT_RELOAD`)                 | No          |
+| Assembly        | Contents                                                                                           | Reloadable? |
+| --------------- | -------------------------------------------------------------------------------------------------- | ----------- |
+| `Engine.dll`    | World, Scripting contracts, Components, NativeBridge, FreeCameraState, PhysicsBridge, PhysicsWorld | No          |
+| `GameLogic.dll` | Game.cs, GameConstants.cs, feature modules, systems/\*.cs                                          | Yes         |
+| `ViewerDev.exe` | Viewer.cs + HotReload.cs (compiled with `-define:HOT_RELOAD`)                                      | No          |
 
 A `FileSystemWatcher` in `HotReload.cs` monitors `game_logic/` for `.cs` changes. On save, it auto-discovers all `.cs` files in the directory, recompiles `GameLogic.dll`, and loads the new assembly via reflection. The reload then looks for a `Game.Setup(World)` method in the new assembly:
 
@@ -185,5 +191,5 @@ VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json \
 
 **Adding a new C++ source file**: Add it to `add_library(renderer SHARED ...)` in `native/CMakeLists.txt`. CMake will pick it up on next build.
 
-**Adding a new C# file**: Engine files go in the appropriate `managed/` subdirectory (`core/`, `rendering/`, `physics/`, or `runtime/`) — add the path to `MANAGED_CS` in the Makefile. Game files go in `game_logic/` (systems in `game_logic/systems/`) — add the path to `GAMELOGIC_CS_FILES`. Game files are automatically hot-reloadable with `make dev`. The `.csproj` discovers files automatically, so no project file update is needed.
+**Adding a new C# file**: Engine files go in the appropriate `managed/` subdirectory (`core/`, `rendering/`, `physics/`, or `runtime/`) — add the path to `MANAGED_CS` in the Makefile and add/update the `<Compile Include="...">` entry in `managed/SaFiEngine.csproj` for IntelliSense. Game files go in `game_logic/` (feature modules in `game_logic/features/`, systems in `game_logic/systems/`) — add the path to `GAMELOGIC_CS_FILES`. Game files are automatically hot-reloadable with `make dev`.
 :::

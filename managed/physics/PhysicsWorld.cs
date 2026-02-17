@@ -102,6 +102,17 @@ namespace ECS
                 accumulator_ = 0f;
         }
 
+        public float GetInterpolationAlpha()
+        {
+            if (!initialized_ || FIXED_TIMESTEP <= 0f)
+                return 1f;
+
+            float alpha = accumulator_ / FIXED_TIMESTEP;
+            if (alpha < 0f) return 0f;
+            if (alpha > 1f) return 1f;
+            return alpha;
+        }
+
         public bool TryCreateBody(int entityId, IntPtr shape, float posX, float posY, float posZ,
                                   JPH_Quat rotation, JPH_MotionType motionType,
                                   float friction, float restitution, float linearDamping,

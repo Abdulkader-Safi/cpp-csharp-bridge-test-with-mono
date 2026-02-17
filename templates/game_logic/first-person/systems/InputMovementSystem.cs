@@ -10,6 +10,10 @@ namespace ECS
         const float AirControlFactor = 0.35f;
         const float JumpGroundedVelocityEpsilon = 0.75f;
 
+        static readonly IMovementCapability movementCapability_ =
+            new MoveSpeedModifierCapabilityDecorator(
+                new CameraRelativeMovementCapability());
+
         static bool wasSpacePressed_ = false;
 
         private static float MoveTowards(float current, float target, float maxDelta)
@@ -21,9 +25,29 @@ namespace ECS
             return current;
         }
 
+        private static float NormalizeAngleDeg(float angleDeg)
+        {
+            float wrapped = angleDeg % 360f;
+            if (wrapped > 180f) wrapped -= 360f;
+            if (wrapped < -180f) wrapped += 360f;
+            return wrapped;
+        }
+
+        private static float MoveTowardsAngleDeg(float currentDeg, float targetDeg, float maxDeltaDeg)
+        {
+            float delta = NormalizeAngleDeg(targetDeg - currentDeg);
+            if (delta > maxDeltaDeg) delta = maxDeltaDeg;
+            if (delta < -maxDeltaDeg) delta = -maxDeltaDeg;
+            return currentDeg + delta;
+        }
+
         public static void InputMovementSystem(World world)
         {
             if (FreeCameraState.IsActive) return;
+
+            bool spaceDown = NativeBridge.IsKeyPressed(NativeBridge.KEY_SPACE);
+            bool wantsJump = spaceDown && !wasSpacePressed_;
+            wasSpacePressed_ = spaceDown;
 
             List<int> entities = world.Query(typeof(Movable), typeof(Transform), typeof(Rigidbody));
             foreach (int e in entities)
@@ -37,80 +61,39 @@ namespace ECS
                 float currentVx, currentVy, currentVz;
                 PhysicsWorld.Instance.GetLinearVelocity(e, out currentVx, out currentVy, out currentVz);
 
-                float speed = movable != null ? movable.Speed : GameConstants.PlayerMoveSpeed;
-                float inputX = 0f;
-                float inputZ = 0f;
-
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_A))
-                    inputX -= 1f;
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_D))
-                    inputX += 1f;
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_W))
-                    inputZ += 1f;
-                if (NativeBridge.IsKeyPressed(NativeBridge.KEY_S))
-                    inputZ -= 1f;
-
-                float inputMagSq = inputX * inputX + inputZ * inputZ;
-                if (inputMagSq > 1f)
-                {
-                    float invInputMag = 1f / (float)Math.Sqrt(inputMagSq);
-                    inputX *= invInputMag;
-                    inputZ *= invInputMag;
-                }
-
-                float moveDirX = 0f;
-                float moveDirZ = 0f;
                 var cam = world.GetComponent<Camera>(e);
-                if (cam != null)
-                {
-                    double yawRad = cam.Yaw * Transform.DegToRad;
-                    float fwdX = -(float)Math.Sin(yawRad);
-                    float fwdZ = -(float)Math.Cos(yawRad);
-                    float rightX = -fwdZ;
-                    float rightZ = fwdX;
+                MovementCommand command = movementCapability_.Resolve(world, e, movable, cam);
 
-                    moveDirX = rightX * inputX + fwdX * inputZ;
-                    moveDirZ = rightZ * inputX + fwdZ * inputZ;
-                }
-                else
-                {
-                    moveDirX = inputX;
-                    moveDirZ = -inputZ;
-                }
-
-                float moveDirMagSq = moveDirX * moveDirX + moveDirZ * moveDirZ;
-                if (moveDirMagSq > 1f)
-                {
-                    float invMoveDirMag = 1f / (float)Math.Sqrt(moveDirMagSq);
-                    moveDirX *= invMoveDirMag;
-                    moveDirZ *= invMoveDirMag;
-                }
-
-                float desiredVx = moveDirX * speed;
-                float desiredVz = moveDirZ * speed;
-
-                bool hasMoveInput = inputMagSq > 0.0001f;
                 bool grounded = Math.Abs(currentVy) < JumpGroundedVelocityEpsilon;
-                float accel = grounded ? GroundAcceleration : GroundAcceleration * AirControlFactor;
-                float decel = grounded ? GroundDeceleration : GroundDeceleration * AirControlFactor;
-                float maxDelta = (hasMoveInput ? accel : decel) * world.DeltaTime;
+                float accel = grounded
+                    ? GroundAcceleration
+                    : GroundAcceleration * AirControlFactor;
+                float decel = grounded
+                    ? GroundDeceleration
+                    : GroundDeceleration * AirControlFactor;
+                float maxDelta = (command.HasMoveInput ? accel : decel) * world.DeltaTime;
 
-                float newVx = MoveTowards(currentVx, hasMoveInput ? desiredVx : 0f, maxDelta);
-                float newVz = MoveTowards(currentVz, hasMoveInput ? desiredVz : 0f, maxDelta);
+                float newVx = MoveTowards(currentVx, command.HasMoveInput ? command.DesiredVx : 0f, maxDelta);
+                float newVz = MoveTowards(currentVz, command.HasMoveInput ? command.DesiredVz : 0f, maxDelta);
 
-                bool spaceDown = NativeBridge.IsKeyPressed(NativeBridge.KEY_SPACE);
+                // Jump (edge-detected).
                 float finalVy = currentVy;
-                if (spaceDown && !wasSpacePressed_ && grounded)
+                if (wantsJump && grounded)
                 {
                     finalVy = GameConstants.PlayerJumpVelocity;
                 }
-                wasSpacePressed_ = spaceDown;
 
-                if (hasMoveInput && tr != null && moveDirMagSq > 0.0001f)
+                // Face intended movement direction from input/camera mapping.
+                // This avoids A/D oscillation from tiny velocity fluctuations.
+                if (tr != null && command.HasFacing)
                 {
-                    tr.Rotation.Y = (float)(Math.Atan2(moveDirX, moveDirZ) * (180.0 / Math.PI));
+                    float targetYawDeg = command.FacingYawDeg;
+                    float maxTurnDelta = GameConstants.PlayerTurnSpeedDegPerSec * world.DeltaTime;
+                    float nextYawDeg = MoveTowardsAngleDeg(tr.Rotation.Y, targetYawDeg, maxTurnDelta);
+                    tr.Rotation.Y = NormalizeAngleDeg(nextYawDeg);
                 }
 
+                // Apply movement and jump velocity.
                 PhysicsWorld.Instance.SetLinearVelocity(e, newVx, finalVy, newVz);
             }
         }

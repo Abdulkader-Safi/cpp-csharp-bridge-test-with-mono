@@ -124,7 +124,7 @@ The engine includes a debug fly camera for inspecting the scene freely. It is on
 When the free camera is active, player input (`InputMovementSystem`) is disabled — WASD controls only the free camera.
 
 :::note
-`FreeCameraSystem` is optional. Register `world.AddSystem(Systems.FreeCameraSystem);` before `CameraFollowSystem` to enable it.
+`FreeCameraSystem` is optional. Add it in your camera feature module before `CameraFollowSystem` when you want debug fly-camera controls.
 :::
 
 ### Controls

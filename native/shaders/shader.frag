@@ -53,7 +53,7 @@ layout(location = 3) in vec2 fragUV;
 
 layout(location = 0) out vec4 outColor;
 
-float calcShadow(int shadowIdx, vec3 fragPos) {
+float calcShadow(int shadowIdx, vec3 fragPos, float ndotl) {
     vec4 lsPos = sd.lightSpaceMatrices[shadowIdx] * vec4(fragPos, 1.0);
     vec3 proj = lsPos.xyz / lsPos.w;
     proj.xy = proj.xy * 0.5 + 0.5;
@@ -64,10 +64,21 @@ float calcShadow(int shadowIdx, vec3 fragPos) {
     // PCF 5x5 soft shadow filtering
     float shadow = 0.0;
     vec2 texelSize = 1.0 / textureSize(shadowMaps[shadowIdx], 0);
+    float clampedNdotL = clamp(ndotl, 0.0, 1.0);
+    float normalFactor = 1.0 - clampedNdotL;
+
+    // Adaptive receiver bias:
+    // - Small minimum bias to avoid constant peter-panning.
+    // - Stronger bias at grazing angles where acne is most visible.
+    // - Tiny texel-scaled term to reduce temporal acne shimmer.
+    float bias = sd.shadowBias * 0.05;
+    bias = max(bias, sd.shadowBias * 0.5 * normalFactor);
+    bias += texelSize.x * 0.35 * normalFactor;
+
     for (int x = -2; x <= 2; x++) {
         for (int y = -2; y <= 2; y++) {
             float closest = texture(shadowMaps[shadowIdx], proj.xy + vec2(x, y) * texelSize).r;
-            shadow += (proj.z - sd.shadowBias > closest) ? 1.0 : 0.0;
+            shadow += (proj.z - bias > closest) ? 1.0 : 0.0;
         }
     }
     return shadow / 25.0;
@@ -154,11 +165,18 @@ void main() {
 
     for (int i = 0; i < ld.numLights; i++) {
         float shadow = 0.0;
+        vec3 shadowLightDir;
+        if (ld.lights[i].type == LIGHT_DIRECTIONAL) {
+            shadowLightDir = normalize(-ld.lights[i].direction.xyz);
+        } else {
+            shadowLightDir = normalize(ld.lights[i].position.xyz - fragWorldPos);
+        }
+        float ndotl = max(dot(normal, shadowLightDir), 0.0);
 
         // Check directional/spot shadow maps
         for (int s = 0; s < sd.numShadowLights; s++) {
             if (sd.shadowLightIndices[s] == i) {
-                shadow = calcShadow(s, fragWorldPos);
+                shadow = calcShadow(s, fragWorldPos, ndotl);
                 break;
             }
         }

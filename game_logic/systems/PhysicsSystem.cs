@@ -5,8 +5,103 @@ namespace ECS
 {
     public static partial class Systems
     {
+        sealed class PositionInterpolationState
+        {
+            public bool Initialized;
+            public float PreviousX, PreviousY, PreviousZ;
+            public float CurrentX, CurrentY, CurrentZ;
+        }
+
+        static readonly Dictionary<int, PositionInterpolationState> interpolationStates_ =
+            new Dictionary<int, PositionInterpolationState>();
+        static readonly List<int> staleInterpolationKeys_ = new List<int>();
+        const float InterpolationSnapDistance = 3.0f;
+        const float RawPositionEpsilonSq = 0.000001f;
+
+        private static float LerpScalar(float from, float to, float t)
+        {
+            return from + (to - from) * t;
+        }
+
+        private static void RemoveStaleInterpolationStates(World world)
+        {
+            staleInterpolationKeys_.Clear();
+            foreach (var kvp in interpolationStates_)
+            {
+                if (!world.IsAlive(kvp.Key))
+                    staleInterpolationKeys_.Add(kvp.Key);
+            }
+
+            for (int i = 0; i < staleInterpolationKeys_.Count; i++)
+                interpolationStates_.Remove(staleInterpolationKeys_[i]);
+        }
+
+        private static void ApplyInterpolatedPosition(World world, int entityId, Transform tr,
+            float rawX, float rawY, float rawZ)
+        {
+            PositionInterpolationState state;
+            if (!interpolationStates_.TryGetValue(entityId, out state))
+            {
+                state = new PositionInterpolationState();
+                interpolationStates_[entityId] = state;
+            }
+
+            if (!state.Initialized)
+            {
+                state.Initialized = true;
+                state.PreviousX = rawX;
+                state.PreviousY = rawY;
+                state.PreviousZ = rawZ;
+                state.CurrentX = rawX;
+                state.CurrentY = rawY;
+                state.CurrentZ = rawZ;
+                tr.Position.X = rawX;
+                tr.Position.Y = rawY;
+                tr.Position.Z = rawZ;
+                return;
+            }
+
+            float dx = rawX - state.CurrentX;
+            float dy = rawY - state.CurrentY;
+            float dz = rawZ - state.CurrentZ;
+            float distSq = dx * dx + dy * dy + dz * dz;
+            if (distSq > InterpolationSnapDistance * InterpolationSnapDistance)
+            {
+                // Teleport or large correction: snap to avoid visible trailing.
+                state.PreviousX = rawX;
+                state.PreviousY = rawY;
+                state.PreviousZ = rawZ;
+                state.CurrentX = rawX;
+                state.CurrentY = rawY;
+                state.CurrentZ = rawZ;
+                tr.Position.X = rawX;
+                tr.Position.Y = rawY;
+                tr.Position.Z = rawZ;
+                return;
+            }
+
+            // Advance interpolation endpoints only when physics produced a new
+            // transform sample. Updating every render frame causes visible snap.
+            if (distSq > RawPositionEpsilonSq)
+            {
+                state.PreviousX = state.CurrentX;
+                state.PreviousY = state.CurrentY;
+                state.PreviousZ = state.CurrentZ;
+                state.CurrentX = rawX;
+                state.CurrentY = rawY;
+                state.CurrentZ = rawZ;
+            }
+
+            float alpha = PhysicsWorld.Instance.GetInterpolationAlpha();
+            tr.Position.X = LerpScalar(state.PreviousX, state.CurrentX, alpha);
+            tr.Position.Y = LerpScalar(state.PreviousY, state.CurrentY, alpha);
+            tr.Position.Z = LerpScalar(state.PreviousZ, state.CurrentZ, alpha);
+        }
+
         public static void PhysicsSystem(World world)
         {
+            RemoveStaleInterpolationStates(world);
+
             // Phase 1: Create bodies for new Rigidbody+Collider+Transform entities
             List<int> physEntities = world.Query(typeof(Rigidbody), typeof(Collider), typeof(Transform));
             foreach (int e in physEntities)
@@ -50,9 +145,7 @@ namespace ECS
                 // Sync position from Jolt
                 float px, py, pz;
                 PhysicsWorld.Instance.GetBodyPosition(rb._BodyId, out px, out py, out pz);
-                tr.Position.X = px;
-                tr.Position.Y = py;
-                tr.Position.Z = pz;
+                ApplyInterpolatedPosition(world, e, tr, px, py, pz);
 
                 if (isMovable)
                 {

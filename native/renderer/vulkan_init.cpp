@@ -210,13 +210,10 @@ void VulkanRenderer::createSwapchain() {
   vkGetPhysicalDeviceSurfacePresentModesKHR(
       physicalDevice_, surface_, &presentModeCount, presentModes.data());
 
+  // Prefer FIFO for stable pacing and to avoid motion tearing artifacts that
+  // can appear as duplicate/ghosted moving entities.
   VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-  for (auto &pm : presentModes) {
-    if (pm == VK_PRESENT_MODE_MAILBOX_KHR) {
-      presentMode = pm;
-      break;
-    }
-  }
+  (void)presentModes;
 
   VkExtent2D extent;
   if (capabilities.currentExtent.width != UINT32_MAX) {
@@ -950,8 +947,8 @@ void VulkanRenderer::createShadowPipeline() {
   rasterizer.cullMode = VK_CULL_MODE_NONE;
   rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
   rasterizer.depthBiasEnable = VK_TRUE;
-  rasterizer.depthBiasConstantFactor = 1.25f;
-  rasterizer.depthBiasSlopeFactor = 2.75f;
+  rasterizer.depthBiasConstantFactor = 1.0f;
+  rasterizer.depthBiasSlopeFactor = 2.0f;
 
   VkPipelineMultisampleStateCreateInfo multisampling{};
   multisampling.sType =
@@ -1030,7 +1027,7 @@ void VulkanRenderer::createShadowUBOBuffers() {
                 &shadowBuffersMapped_[i]);
   }
 
-  shadowData_.shadowBias = 0.003f;
+  shadowData_.shadowBias = 0.0015f;
 }
 
 void VulkanRenderer::cleanupShadowResources() {

@@ -34,6 +34,7 @@ Spawn a blue capsule mesh and add movement, camera, collider, and rigidbody comp
         int player = world.SpawnMeshEntity(playerMesh, new Transform { Position = new Vec3(0f, 1.2f, 0f) });
 
         world.AddComponent(player, new Movable { Speed = GameConstants.PlayerMoveSpeed });
+        world.AddComponent(player, new MoveSpeedModifier { Multiplier = 1f });
         world.AddComponent(player, new Camera { Offset = new Vec3(0f, 0f, 3f), Fov = 45f });
         world.AddComponent(player, new Collider {
             Shape = ShapeType.Capsule,
@@ -71,20 +72,14 @@ Spawn a blue capsule mesh and add movement, camera, collider, and rigidbody comp
         );
 ```
 
-## 4. Register Systems
+## 4. Register Feature Modules
 
-System order matters. Keep physics before camera/render sync:
+Use feature modules to register the system pipeline:
 
 ```csharp
-        world.AddSystem(Systems.InputMovementSystem);
-        world.AddSystem(Systems.TimerSystem);
-        world.AddSystem(Systems.PhysicsSystem);
-        world.AddSystem(Systems.CameraFollowSystem);
-        world.AddSystem(Systems.LightSyncSystem);
-        world.AddSystem(Systems.HierarchyTransformSystem);
-        world.AddSystem(Systems.DebugOverlaySystem);
-        world.AddSystem(Systems.DebugColliderRenderSystem);
-        world.AddSystem(Systems.RenderSyncSystem); // always last
+        IFeatureModule[] modules = GameFeatureModules.CreateDefault();
+        for (int i = 0; i < modules.Length; i++)
+            modules[i].Register(world);
 ```
 
 ## 5. Build and Run

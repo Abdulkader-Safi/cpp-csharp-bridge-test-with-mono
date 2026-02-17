@@ -318,12 +318,12 @@ namespace ECS
                 cam._WasEscPressed = escPressed;
 
                 // TAB toggle camera mode (edge-detected)
-                bool tabPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_TAB);
-                if (tabPressed && !cam._WasModeTogglePressed)
-                {
-                    cam.Mode = (cam.Mode == CameraMode.ThirdPerson) ? CameraMode.FirstPerson : CameraMode.ThirdPerson;
-                }
-                cam._WasModeTogglePressed = tabPressed;
+                // bool tabPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_TAB);
+                // if (tabPressed && !cam._WasModeTogglePressed)
+                // {
+                //     cam.Mode = (cam.Mode == CameraMode.ThirdPerson) ? CameraMode.FirstPerson : CameraMode.ThirdPerson;
+                // }
+                // cam._WasModeTogglePressed = tabPressed;
 
                 // Mouse look when cursor is locked
                 if (NativeBridge.IsCursorLocked())

@@ -8,8 +8,8 @@ The engine splits C# into three assemblies:
 
 | Assembly        | Contents                                         | Reloadable? |
 | --------------- | ------------------------------------------------ | ----------- |
-| `Engine.dll`    | World, Components, NativeBridge, FreeCameraState | No          |
-| `GameLogic.dll` | Game.cs, GameConstants.cs, systems/\*.cs         | Yes         |
+| `Engine.dll`    | World, Scripting contracts, Components, NativeBridge, FreeCameraState | No          |
+| `GameLogic.dll` | Game.cs, GameConstants.cs, feature modules, systems/\*.cs             | Yes         |
 | `ViewerDev.exe` | Viewer.cs + HotReload.cs                         | No          |
 
 A `FileSystemWatcher` monitors `game_logic/` for `.cs` changes. On save:
@@ -24,6 +24,7 @@ This means **any** game logic change takes effect immediately:
 - New or removed entities in `Game.cs`
 - Changed light types or positions
 - Updated constants in `GameConstants.cs`
+- Updated feature module wiring in `features/*.cs`
 - Modified system logic in `systems/*.cs`
 - Re-ordered system registration
 
