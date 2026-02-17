@@ -60,6 +60,22 @@ collect_sources() {
     find game_logic -name '*.cs' -type f | sort
 }
 
+normalize_template_name() {
+    local value
+    value=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+    case "$value" in
+        first-person|first|fp|fps)
+            echo "first-person"
+            ;;
+        third-person|third|tp|tps)
+            echo "third-person"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
 # --- Commands ---
 
 cmd_install() {
@@ -120,17 +136,83 @@ cmd_install() {
 }
 
 cmd_new() {
-    local name="$1"
-    [ -n "$name" ] || die "Usage: safi new <project-name>"
+    local name=""
+    local template_arg=""
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --template|-t)
+                shift
+                [ -n "${1:-}" ] || die "Missing value for --template. Use first-person or third-person."
+                template_arg="$1"
+                ;;
+            --template=*)
+                template_arg="${1#*=}"
+                ;;
+            -h|--help)
+                echo "Usage: safi new <project-name> [--template first-person|third-person]"
+                return 0
+                ;;
+            -*)
+                die "Unknown option for 'safi new': $1"
+                ;;
+            *)
+                if [ -z "$name" ]; then
+                    name="$1"
+                else
+                    die "Unexpected argument: $1"
+                fi
+                ;;
+        esac
+        shift
+    done
+
+    [ -n "$name" ] || die "Usage: safi new <project-name> [--template first-person|third-person]"
     [ ! -e "$name" ] || die "'$name' already exists"
 
     check_engine
 
+    local template_name=""
+    if [ -n "$template_arg" ]; then
+        template_name=$(normalize_template_name "$template_arg") || \
+            die "Unknown template '$template_arg'. Use first-person or third-person."
+    elif [ -t 0 ]; then
+        echo "Select a starter template:"
+        echo "  1) third-person (default)"
+        echo "  2) first-person"
+        read -r -p "Template [1/2]: " template_choice
+        case "${template_choice:-1}" in
+            1)
+                template_name="third-person"
+                ;;
+            2)
+                template_name="first-person"
+                ;;
+            *)
+                template_name=$(normalize_template_name "$template_choice") || \
+                    die "Unknown template '$template_choice'. Use 1, 2, first-person, or third-person."
+                ;;
+        esac
+    else
+        template_name="third-person"
+        yellow "No template selected in non-interactive mode. Using third-person."
+    fi
+
     cyan "Creating project '$name'..."
     mkdir -p "$name"
 
-    # Copy template game_logic
-    cp -r "$SAFI_HOME/templates/game_logic" "$name/game_logic"
+    # Copy selected template game_logic
+    local selected_template_dir="$SAFI_HOME/templates/game_logic/$template_name"
+    if [ -d "$selected_template_dir" ]; then
+        cp -r "$selected_template_dir" "$name/game_logic"
+    elif [ -f "$SAFI_HOME/templates/game_logic/Game.cs" ]; then
+        # Backward compatibility for older installs with a single template layout
+        yellow "Installed engine templates are legacy format; using default template."
+        cp -r "$SAFI_HOME/templates/game_logic" "$name/game_logic"
+        template_name="legacy-default"
+    else
+        die "Template files not found in $SAFI_HOME/templates/game_logic"
+    fi
 
     # Create directories
     mkdir -p "$name/models"
@@ -140,6 +222,7 @@ cmd_new() {
     cat > "$name/.safi" <<EOF
 project_name=$name
 engine_version=$(cat "$SAFI_HOME/version")
+starter_template=$template_name
 EOF
 
     # .gitignore
@@ -169,6 +252,7 @@ EOF
 EOF
 
     green "Project '$name' created!"
+    echo "  Template: $template_name"
     echo ""
     echo "  cd $name"
     echo "  safi run     # Build and run"
@@ -327,19 +411,23 @@ cmd_help() {
     echo ""
     echo "Commands:"
     echo "  install        Build engine and install to ~/.safi-engine/"
-    echo "  new <name>     Create a new game project"
+    echo "  new <name>     Create a new game project (prompts for template)"
     echo "  run            Compile and run the game"
     echo "  dev            Compile and run with hot reload"
     echo "  build          Build a macOS .app bundle"
     echo "  clean          Remove build/"
     echo "  help           Show this help"
+    echo ""
+    echo "Template options for 'safi new':"
+    echo "  --template first-person"
+    echo "  --template third-person"
 }
 
 # --- Main ---
 
 case "${1:-help}" in
     install) cmd_install ;;
-    new)     cmd_new "$2" ;;
+    new)     shift; cmd_new "$@" ;;
     run)     cmd_run ;;
     dev)     cmd_dev ;;
     build)   cmd_build ;;

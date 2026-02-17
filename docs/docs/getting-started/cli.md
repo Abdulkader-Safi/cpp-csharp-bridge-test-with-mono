@@ -18,7 +18,7 @@ This builds the engine and copies everything to `~/.safi-engine/`:
   lib/                  # Engine.dll, librenderer.dylib, libjoltc.dylib
   shaders/              # Compiled .spv shader files
   assets/fonts/         # RobotoMono-Regular.ttf
-  templates/            # Viewer.cs, HotReload.cs, starter game_logic/
+  templates/            # Viewer.cs, HotReload.cs, starter game_logic templates
   version               # Engine version
 ```
 
@@ -29,6 +29,18 @@ After install, the `safi` command is available globally via `/usr/local/bin/safi
 ```bash
 safi new my-game
 cd my-game
+```
+
+`safi new` prompts you to choose a starter template:
+
+- `third-person` (default): third-person camera + movement/jump controls
+- `first-person`: first-person camera + movement/jump controls
+
+You can also choose explicitly:
+
+```bash
+safi new my-game --template third-person
+safi new my-fps --template first-person
 ```
 
 This scaffolds a game project:
@@ -46,19 +58,19 @@ my-game/
   GameLogic.csproj      # IDE IntelliSense only
 ```
 
-The starter `Game.cs` includes a sun light, ground plane, and a red box with camera controls — a working scene out of the box.
+The selected starter `Game.cs` includes a playable scene with lighting, colliders, and working controls out of the box.
 
 ## Commands
 
-| Command           | Description                                                          |
-| ----------------- | -------------------------------------------------------------------- |
-| `safi install`    | Build engine and install to `~/.safi-engine/` (run from engine repo) |
-| `safi new <name>` | Create a new game project                                            |
-| `safi run`        | Compile and run the game                                             |
-| `safi dev`        | Compile and run with hot reload                                      |
-| `safi build`      | Build a macOS `.app` bundle                                          |
-| `safi clean`      | Remove `build/` directory                                            |
-| `safi help`       | Show available commands                                              |
+| Command                                                   | Description                                                          |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| `safi install`                                            | Build engine and install to `~/.safi-engine/` (run from engine repo) |
+| `safi new <name> [--template first-person\|third-person]` | Create a new game project and choose a starter template              |
+| `safi run`                                                | Compile and run the game                                             |
+| `safi dev`                                                | Compile and run with hot reload                                      |
+| `safi build`                                              | Build a macOS `.app` bundle                                          |
+| `safi clean`                                              | Remove `build/` directory                                            |
+| `safi help`                                               | Show available commands                                              |
 
 ### `safi run`
 

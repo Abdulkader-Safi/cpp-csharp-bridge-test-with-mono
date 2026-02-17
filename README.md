@@ -49,7 +49,8 @@ make install          # Builds engine, installs to ~/.safi-engine/, adds safi to
 Then create and run a game from anywhere:
 
 ```sh
-safi new my-game
+safi new my-game       # prompts for starter template
+# or: safi new my-fps --template first-person
 cd my-game
 safi run              # Compile and run
 safi dev              # Hot reload mode
@@ -167,15 +168,15 @@ The repo includes `SaFiEngine.sln` and `.csproj` files for C# IntelliSense (auto
 
 ## CLI Commands (`safi`)
 
-| Command           | Description                                       |
-| ----------------- | ------------------------------------------------- |
-| `safi install`    | Build engine and install (same as `make install`) |
-| `safi new <name>` | Scaffold a new game project                       |
-| `safi run`        | Compile and run the game                          |
-| `safi dev`        | Hot reload mode                                   |
-| `safi build`      | Build macOS `.app` bundle                         |
-| `safi clean`      | Remove `build/`                                   |
-| `safi help`       | Show available commands                           |
+| Command                                                   | Description                                       |
+| --------------------------------------------------------- | ------------------------------------------------- |
+| `safi install`                                            | Build engine and install (same as `make install`) |
+| `safi new <name> [--template first-person\|third-person]` | Scaffold a new game project                       |
+| `safi run`                                                | Compile and run the game                          |
+| `safi dev`                                                | Hot reload mode                                   |
+| `safi build`                                              | Build macOS `.app` bundle                         |
+| `safi clean`                                              | Remove `build/`                                   |
+| `safi help`                                               | Show available commands                           |
 
 ## Project Structure
 
@@ -241,7 +242,7 @@ The repo includes `SaFiEngine.sln` and `.csproj` files for C# IntelliSense (auto
 ├── cli/
 │   └── safi                             # CLI script (safi new/run/dev/build)
 ├── templates/                           # Starter files for safi new
-│   └── game_logic/                      #   Game.cs, GameConstants.cs, systems/
+│   └── game_logic/                      #   first-person/ and third-person/ templates
 ├── assets/
 │   └── fonts/
 │       └── RobotoMono-Regular.ttf       # Monospace font for debug overlay
