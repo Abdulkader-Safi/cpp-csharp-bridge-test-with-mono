@@ -73,48 +73,17 @@ namespace ECS
                 cameraSmoothingStates_[entityId] = state;
             }
 
-            if (!GameConstants.CameraSmoothEnabled)
+            bool shouldSnap = !state.Initialized || !GameConstants.CameraSmoothEnabled;
+            if (!shouldSnap)
             {
-                state.Initialized = true;
-                state.EyeX = rawEyeX;
-                state.EyeY = rawEyeY;
-                state.EyeZ = rawEyeZ;
-                state.TargetX = rawTargetX;
-                state.TargetY = rawTargetY;
-                state.TargetZ = rawTargetZ;
-
-                eyeX = rawEyeX;
-                eyeY = rawEyeY;
-                eyeZ = rawEyeZ;
-                targetX = rawTargetX;
-                targetY = rawTargetY;
-                targetZ = rawTargetZ;
-                return;
+                float snapDistance = GameConstants.CameraSnapDistance;
+                shouldSnap = snapDistance > 0f &&
+                    Distance(state.EyeX, state.EyeY, state.EyeZ, rawEyeX, rawEyeY, rawEyeZ) > snapDistance;
             }
 
-            if (!state.Initialized)
+            if (shouldSnap)
             {
                 state.Initialized = true;
-                state.EyeX = rawEyeX;
-                state.EyeY = rawEyeY;
-                state.EyeZ = rawEyeZ;
-                state.TargetX = rawTargetX;
-                state.TargetY = rawTargetY;
-                state.TargetZ = rawTargetZ;
-
-                eyeX = rawEyeX;
-                eyeY = rawEyeY;
-                eyeZ = rawEyeZ;
-                targetX = rawTargetX;
-                targetY = rawTargetY;
-                targetZ = rawTargetZ;
-                return;
-            }
-
-            float snapDistance = GameConstants.CameraSnapDistance;
-            if (snapDistance > 0f &&
-                Distance(state.EyeX, state.EyeY, state.EyeZ, rawEyeX, rawEyeY, rawEyeZ) > snapDistance)
-            {
                 state.EyeX = rawEyeX;
                 state.EyeY = rawEyeY;
                 state.EyeZ = rawEyeZ;
@@ -290,14 +259,6 @@ namespace ECS
                     cam._MouseInitialized = false;
                 }
                 cam._WasEscPressed = escPressed;
-
-                // TAB toggle camera mode (edge-detected)
-                // bool tabPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_TAB);
-                // if (tabPressed && !cam._WasModeTogglePressed)
-                // {
-                //     cam.Mode = (cam.Mode == CameraMode.ThirdPerson) ? CameraMode.FirstPerson : CameraMode.ThirdPerson;
-                // }
-                // cam._WasModeTogglePressed = tabPressed;
 
                 // Mouse look when cursor is locked
                 if (NativeBridge.IsCursorLocked())

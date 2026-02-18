@@ -72,10 +72,9 @@ namespace ECS
             command.HasMoveInput = inputMagSq > 0.0001f;
             command.DesiredVx = moveDirX * speed;
             command.DesiredVz = moveDirZ * speed;
-            command.HasFacing = command.HasMoveInput && moveDirMagSq > 0.0001f;
-            command.FacingYawDeg = command.HasFacing
-                ? (float)(Math.Atan2(moveDirX, moveDirZ) * (180.0 / Math.PI))
-                : 0f;
+            command.HasFacing = command.HasMoveInput;
+            if (command.HasFacing)
+                command.FacingYawDeg = (float)(Math.Atan2(moveDirX, moveDirZ) * (180.0 / Math.PI));
             return command;
         }
     }

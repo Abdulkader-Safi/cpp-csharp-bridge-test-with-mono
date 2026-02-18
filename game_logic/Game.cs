@@ -7,23 +7,12 @@ public static class Game
     {
         PhysicsWorld.Instance.Init();
 
-
-        int playerMesh = -1;
-        string[] playerMeshCandidates = new string[]
+        int playerMesh = NativeBridge.LoadMesh("models/AnimationLibrary_Godot_Standard.glb");
+        if (playerMesh >= 0)
         {
-            "models/AnimationLibrary_Godot_Standard.glb"
-        };
-        for (int i = 0; i < playerMeshCandidates.Length; i++)
-        {
-            int loadedMeshId = NativeBridge.LoadMesh(playerMeshCandidates[i]);
-            if (loadedMeshId >= 0)
-            {
-                playerMesh = loadedMeshId;
-                Console.WriteLine("[Game] Player mesh loaded: " + playerMeshCandidates[i]);
-                break;
-            }
+            Console.WriteLine("[Game] Player mesh loaded.");
         }
-        if (playerMesh < 0)
+        else
         {
             Console.WriteLine("[Game] Player mesh load failed; using procedural capsule fallback.");
             playerMesh = NativeBridge.CreateCapsuleMesh(0.3f, 1.2f, 32, 16, new Color(0.2f, 0.4f, 1.0f));
@@ -90,35 +79,26 @@ public static class Game
         world.SpawnMeshEntity(groundMesh, new Transform { Position = new Vec3(0f, -1f, 0f) });
 
         int boxMesh = NativeBridge.CreateBoxMesh(1f, 1f, 1f, new Color(0.8f, 0.2f, 0.2f));
-        foreach (var pos in new Vec3[] { new Vec3(-4f, -0.5f, -8f), new Vec3(-4f, -0.5f, -4f), new Vec3(-4f, -0.5f, 0f), new Vec3(-4f, -0.5f, 4f), new Vec3(-4f, -0.5f, 8f) })
-        {
-            int id = world.SpawnMeshEntity(boxMesh, new Transform { Position = pos });
-            world.AddComponent(id, new Collider { Shape = ShapeType.Box, BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f) });
-            world.AddComponent(id, new Rigidbody { MotionType = JPH_MotionType.Static });
-        }
-
         int sphereMesh = NativeBridge.CreateSphereMesh(0.5f, 32, 16, new Color(0.2f, 0.8f, 0.2f));
-        foreach (var pos in new Vec3[] { new Vec3(-6f, -0.5f, -8f), new Vec3(-6f, -0.5f, -4f), new Vec3(-6f, -0.5f, 0f), new Vec3(-6f, -0.5f, 4f), new Vec3(-6f, -0.5f, 8f) })
-        {
-            int id = world.SpawnMeshEntity(sphereMesh, new Transform { Position = pos });
-            world.AddComponent(id, new Collider { Shape = ShapeType.Sphere, SphereRadius = 0.5f });
-            world.AddComponent(id, new Rigidbody { MotionType = JPH_MotionType.Static });
-        }
-
         int cylMesh = NativeBridge.CreateCylinderMesh(0.4f, 1f, 32, new Color(0.2f, 0.2f, 0.8f));
-        foreach (var pos in new Vec3[] { new Vec3(-8f, -0.5f, -8f), new Vec3(-8f, -0.5f, -4f), new Vec3(-8f, -0.5f, 0f), new Vec3(-8f, -0.5f, 4f), new Vec3(-8f, -0.5f, 8f) })
-        {
-            int id = world.SpawnMeshEntity(cylMesh, new Transform { Position = pos });
-            world.AddComponent(id, new Collider { Shape = ShapeType.Cylinder, CylinderHalfHeight = 0.5f, CylinderRadius = 0.4f });
-            world.AddComponent(id, new Rigidbody { MotionType = JPH_MotionType.Static });
-        }
-
         int capMesh = NativeBridge.CreateCapsuleMesh(0.3f, 0.6f, 32, 16, new Color(0.9f, 0.8f, 0.2f));
-        foreach (var pos in new Vec3[] { new Vec3(-10f, -0.5f, -8f), new Vec3(-10f, -0.5f, -4f), new Vec3(-10f, -0.5f, 0f), new Vec3(-10f, -0.5f, 4f), new Vec3(-10f, -0.5f, 8f) })
+        foreach (var pos in new float[] { -12f, -8f, -4f, 0f, 4f, 8f, 12f })
         {
-            int id = world.SpawnMeshEntity(capMesh, new Transform { Position = pos });
-            world.AddComponent(id, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.3f, CapsuleRadius = 0.3f });
-            world.AddComponent(id, new Rigidbody { MotionType = JPH_MotionType.Static });
+            int box = world.SpawnMeshEntity(boxMesh, new Transform { Position = new Vec3(-4f, -0.5f, pos) });
+            world.AddComponent(box, new Collider { Shape = ShapeType.Box, BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f) });
+            world.AddComponent(box, new Rigidbody { MotionType = JPH_MotionType.Static });
+
+            int sphere = world.SpawnMeshEntity(sphereMesh, new Transform { Position = new Vec3(-6f, -0.5f, pos) });
+            world.AddComponent(sphere, new Collider { Shape = ShapeType.Sphere, SphereRadius = 0.5f });
+            world.AddComponent(sphere, new Rigidbody { MotionType = JPH_MotionType.Static });
+
+            int cyl = world.SpawnMeshEntity(cylMesh, new Transform { Position = new Vec3(-8f, -0.5f, pos) });
+            world.AddComponent(cyl, new Collider { Shape = ShapeType.Cylinder, CylinderHalfHeight = 0.5f, CylinderRadius = 0.4f });
+            world.AddComponent(cyl, new Rigidbody { MotionType = JPH_MotionType.Static });
+
+            int cap = world.SpawnMeshEntity(capMesh, new Transform { Position = new Vec3(-10f, -0.5f, pos) });
+            world.AddComponent(cap, new Collider { Shape = ShapeType.Capsule, CapsuleHalfHeight = 0.3f, CapsuleRadius = 0.3f });
+            world.AddComponent(cap, new Rigidbody { MotionType = JPH_MotionType.Static });
         }
 
         // --- Physics demo entities ---

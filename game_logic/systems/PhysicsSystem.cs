@@ -19,11 +19,6 @@ namespace ECS
         const float RawPositionEpsilonSq = 0.000001f;
         const float RestVelocityEpsilonSq = 0.01f * 0.01f;
 
-        private static float LerpScalar(float from, float to, float t)
-        {
-            return from + (to - from) * t;
-        }
-
         private static void RemoveStaleInterpolationStates(World world)
         {
             staleInterpolationKeys_.Clear();
@@ -109,9 +104,9 @@ namespace ECS
             }
 
             float alpha = PhysicsWorld.Instance.GetInterpolationAlpha();
-            tr.Position.X = LerpScalar(state.PreviousX, state.CurrentX, alpha);
-            tr.Position.Y = LerpScalar(state.PreviousY, state.CurrentY, alpha);
-            tr.Position.Z = LerpScalar(state.PreviousZ, state.CurrentZ, alpha);
+            tr.Position.X = Lerp(state.PreviousX, state.CurrentX, alpha);
+            tr.Position.Y = Lerp(state.PreviousY, state.CurrentY, alpha);
+            tr.Position.Z = Lerp(state.PreviousZ, state.CurrentZ, alpha);
         }
 
         public static void PhysicsSystem(World world)
