@@ -135,7 +135,7 @@ namespace ECS
                     List<int> camEntities = world.Query(typeof(Camera));
                     foreach (int e in camEntities)
                     {
-                        var cam = world.GetComponent<Camera>(e);
+                        ref var cam = ref world.GetRef<Camera>(e);
                         cam._MouseInitialized = false;
                     }
                     NativeBridge.ResetScrollOffset();
@@ -147,12 +147,12 @@ namespace ECS
 
             float dt = world.DeltaTime;
 
-            // ESC toggle cursor lock (edge-detected, reuse entity camera's _WasEscPressed for state)
+            // ESC toggle cursor lock (edge-detected)
             bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_ESCAPE);
             List<int> cameraEntities = world.Query(typeof(Camera));
             foreach (int e in cameraEntities)
             {
-                var cam = world.GetComponent<Camera>(e);
+                ref var cam = ref world.GetRef<Camera>(e);
                 if (escPressed && !cam._WasEscPressed)
                 {
                     bool locked = NativeBridge.IsCursorLocked();
@@ -247,8 +247,8 @@ namespace ECS
             List<int> entities = world.Query(typeof(Camera), typeof(Transform));
             foreach (int e in entities)
             {
-                var cam = world.GetComponent<Camera>(e);
-                var tr = world.GetComponent<Transform>(e);
+                ref var cam = ref world.GetRef<Camera>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
 
                 // ESC toggle cursor lock (edge-detected)
                 bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_ESCAPE);
@@ -302,7 +302,6 @@ namespace ECS
 
                 if (cam.Mode == CameraMode.FirstPerson)
                 {
-                    // First-person: eye at entity position + eye height, look in yaw/pitch direction
                     float rawEyeX = tr.Position.X;
                     float rawEyeY = tr.Position.Y + cam.EyeHeight;
                     float rawEyeZ = tr.Position.Z;

@@ -32,7 +32,7 @@ namespace ECS
                 interpolationStates_.Remove(staleInterpolationKeys_[i]);
         }
 
-        private static void ApplyInterpolatedPosition(World world, int entityId, Transform tr,
+        private static void ApplyInterpolatedPosition(World world, int entityId, ref Transform tr,
             float rawX, float rawY, float rawZ)
         {
             PositionInterpolationState state;
@@ -63,7 +63,6 @@ namespace ECS
             float distSq = dx * dx + dy * dy + dz * dz;
             if (distSq > InterpolationSnapDistance * InterpolationSnapDistance)
             {
-                // Teleport or large correction: snap to avoid visible trailing.
                 state.PreviousX = rawX;
                 state.PreviousY = rawY;
                 state.PreviousZ = rawZ;
@@ -76,8 +75,6 @@ namespace ECS
                 return;
             }
 
-            // Advance interpolation endpoints only when physics produced a new
-            // transform sample. Updating every render frame causes visible snap.
             if (distSq > RawPositionEpsilonSq)
             {
                 state.PreviousX = state.CurrentX;
@@ -89,9 +86,6 @@ namespace ECS
             }
             else
             {
-                // No new sample this frame.
-                // Collapse only when body is effectively at rest to prevent idle
-                // oscillation, but preserve interpolation while moving.
                 float vx, vy, vz;
                 PhysicsWorld.Instance.GetLinearVelocity(entityId, out vx, out vy, out vz);
                 float speedSq = vx * vx + vy * vy + vz * vz;
@@ -117,11 +111,11 @@ namespace ECS
             List<int> physEntities = world.Query(typeof(Rigidbody), typeof(Collider), typeof(Transform));
             foreach (int e in physEntities)
             {
-                var rb = world.GetComponent<Rigidbody>(e);
+                ref var rb = ref world.GetRef<Rigidbody>(e);
                 if (rb._BodyCreated) continue;
 
-                var col = world.GetComponent<Collider>(e);
-                var tr = world.GetComponent<Transform>(e);
+                ref var col = ref world.GetRef<Collider>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
 
                 IntPtr shape = CreateShape(col);
                 if (shape == IntPtr.Zero) continue;
@@ -147,16 +141,16 @@ namespace ECS
             // Phase 3: Sync transforms back from Jolt for dynamic bodies
             foreach (int e in physEntities)
             {
-                var rb = world.GetComponent<Rigidbody>(e);
+                ref var rb = ref world.GetRef<Rigidbody>(e);
                 if (!rb._BodyCreated || rb.MotionType == JPH_MotionType.Static) continue;
 
-                var tr = world.GetComponent<Transform>(e);
-                bool isMovable = world.GetComponent<Movable>(e) != null;
+                ref var tr = ref world.GetRef<Transform>(e);
+                bool isMovable = world.HasComponent<Movable>(e);
 
                 // Sync position from Jolt
                 float px, py, pz;
                 PhysicsWorld.Instance.GetBodyPosition(rb._BodyId, out px, out py, out pz);
-                ApplyInterpolatedPosition(world, e, tr, px, py, pz);
+                ApplyInterpolatedPosition(world, e, ref tr, px, py, pz);
 
                 if (!isMovable)
                 {

@@ -21,8 +21,11 @@ world.AddComponent(child, new Hierarchy { Parent = parentEntity });
 Stores the computed world-space matrix for entities in a hierarchy. Managed automatically by `HierarchyTransformSystem`.
 
 ```csharp
-var wt = world.GetComponent<WorldTransform>(entity);
-float[] worldMatrix = wt.Matrix;  // column-major 4x4
+if (world.HasComponent<WorldTransform>(entity))
+{
+    ref var wt = ref world.GetRef<WorldTransform>(entity);
+    float[] worldMatrix = wt.Matrix;  // column-major 4x4
+}
 ```
 
 | Field    | Type        | Description                                   |

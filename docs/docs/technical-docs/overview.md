@@ -4,7 +4,7 @@ This page describes the high-level architecture of the Safi Engine: how C# game 
 
 ## High-Level Architecture
 
-The engine is split into two language domains. C# (running on Mono) owns the main loop, ECS world, and all gameplay logic. C++ owns the Vulkan rendering backend. The two sides communicate exclusively through P/Invoke -- a foreign-function interface where C# calls `extern "C"` functions exported from a shared library.
+The engine is split into two language domains. C# (running on .NET/CoreCLR) owns the main loop, ECS world, and all gameplay logic. C++ owns the Vulkan rendering backend. The two sides communicate exclusively through P/Invoke -- a foreign-function interface where C# calls `extern "C"` functions exported from a shared library.
 
 ```
 C# Engine (managed/)            C++ VulkanRenderer (native/)
@@ -25,7 +25,7 @@ A separate P/Invoke boundary exists for physics: `PhysicsBridge.cs` calls into `
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `native/renderer.h`                         | `VulkanRenderer` class declaration and all GPU-facing struct definitions (`Vertex`, `UIVertex`, `GpuLight`, `LightUBO`, etc.). Also defines `MAX_LIGHTS` (8) and light type constants.                                                         |
 | `native/renderer/renderer.cpp`              | Core Vulkan renderer: init, cleanup, renderFrame, camera, input, time, lighting UBO updates, and the per-frame render loop.                                                                                                                    |
-| `native/renderer/vulkan_init.cpp`           | Vulkan setup: instance/device/swapchain creation, render pass setup, all three graphics pipelines, sync objects.                                                                                                                               |
+| `native/renderer/vulkan_init.cpp`           | Vulkan setup: instance/device/swapchain creation, render passes, all five graphics pipelines, sync objects.                                                                                                                                    |
 | `native/renderer/vulkan_util.cpp`           | Vulkan utilities: buffer/image creation, layout transitions, shader module loading.                                                                                                                                                            |
 | `native/scene/mesh.cpp`                     | Mesh loading (glTF via cgltf), procedural primitives (box, sphere, plane, cylinder, capsule), combined vertex/index buffer management. `#define CGLTF_IMPLEMENTATION` lives here.                                                              |
 | `native/scene/entity.cpp`                   | Entity pool management and debug entity tracking.                                                                                                                                                                                              |
@@ -36,12 +36,15 @@ A separate P/Invoke boundary exists for physics: `PhysicsBridge.cs` calls into `
 | `native/shaders/shader.frag`                | 3D fragment shader. Implements Blinn-Phong shading with support for up to 8 dynamic lights (directional, point, spot). Samples a base color texture and combines it with per-vertex color and lighting.                                        |
 | `native/shaders/ui.vert`                    | UI vertex shader. Converts pixel coordinates to NDC using a `screenSize` vec2 push constant. Passes through UV and vertex color.                                                                                                               |
 | `native/shaders/ui.frag`                    | UI fragment shader. Samples an `R8_UNORM` font atlas texture, multiplies the single-channel alpha by the vertex color, and outputs for alpha blending.                                                                                         |
+| `native/shaders/shadow.vert`                | Shadow map vertex shader. Depth-only for directional/spot lights into 2D shadow maps. No fragment shader (automatic depth write).                                                                                                              |
+| `native/shaders/shadow_point.vert`          | Point shadow vertex shader. Transforms vertices for cubemap face rendering.                                                                                                                                                                    |
+| `native/shaders/shadow_point.frag`          | Point shadow fragment shader. Writes linear distance from the light for omnidirectional shadow comparison.                                                                                                                                     |
 | `native/CMakeLists.txt`                     | CMake configuration. Links against Vulkan, GLFW, and GLM. Produces `librenderer.dylib`. Enables `VK_KHR_portability_enumeration` for MoltenVK compatibility. Generates `compile_commands.json` for IDE intellisense.                           |
 | `native/vendor/`                            | Header-only third-party libraries: `cgltf.h` (glTF 2.0 parsing), `stb_truetype.h` (TrueType font rasterization), `stb_image.h` (image decoding for textures). Each requires a `#define *_IMPLEMENTATION` in exactly one `.cpp` file.           |
 | `managed/runtime/Viewer.cs`                 | Application entry point. Creates the ECS `World`, calls `Game.Setup(world)`, and runs the main loop.                                                                                                                                           |
-| `managed/core/World.cs`                     | ECS world: entity creation/despawning, component storage, `Query()`, and class-based system registration (`IGameSystem`).                                                                                                                      |
+| `managed/core/World.cs`                     | ECS world: wraps Arch ECS for entity creation/despawning, component storage, `Query()`, and system registration (`IGameSystem`).                                                                                                               |
 | `managed/core/Scripting.cs`                 | Scripting contracts and decorators: `IGameSystem`, `IFeatureModule`, `DelegateGameSystem`, `ConditionalSystemDecorator`, `ExceptionShieldSystemDecorator`.                                                                                     |
-| `managed/core/Components.cs`                | All component definitions (plain C# classes, data only). Includes `Color` (RGBA with hex string support), `Transform`, `MeshComponent`, `Camera`, `Light`, `Hierarchy`, `Rigidbody`, `Collider` (with `DebugColor`), `MoveSpeedModifier`, etc. |
+| `managed/core/Components.cs`                | All component definitions (C# structs, data only). Includes `Color` (RGBA with hex string support), `Transform`, `MeshComponent`, `Camera`, `Light`, `Hierarchy`, `Rigidbody`, `Collider` (with `DebugColor`), `MoveSpeedModifier`, etc.       |
 | `managed/rendering/NativeBridge.cs`         | C# P/Invoke declarations (`[DllImport("renderer")]`) for every function exported by `bridge.cpp`. Also defines GLFW key/mouse constants used by input systems.                                                                                 |
 | `managed/physics/PhysicsBridge.cs`          | C# P/Invoke declarations (`[DllImport("joltc")]`) for the Jolt Physics C API. Defines blittable structs (`JPH_Vec3`, `JPH_RVec3`, `JPH_Quat`, `JPH_Plane`, `JPH_PhysicsSystemSettings`) and enums (`JPH_MotionType`, `JPH_Activation`).        |
 | `managed/physics/PhysicsWorld.cs`           | Singleton managing the Jolt Physics lifecycle: init, fixed-timestep stepping, body creation/removal, position/rotation readback, and shutdown. Survives hot reloads (engine layer).                                                            |
@@ -51,9 +54,9 @@ A separate P/Invoke boundary exists for physics: `PhysicsBridge.cs` calls into `
 | `game_logic/features/GameFeatureModules.cs` | Feature module composition for the runtime system pipeline (core gameplay, camera, scene sync, debug, render).                                                                                                                                 |
 | `game_logic/systems/*.cs`                   | System implementations (`static void` methods on `partial class Systems`). One file per system, invoked through decorated module registration.                                                                                                 |
 | `game_logic/GameConstants.cs`               | Tunable config values (debug mode, camera sensitivity, movement speed).                                                                                                                                                                        |
-| `Makefile`                                  | Top-level build orchestration: shader compilation, CMake invocation, C# compilation, and the `run` target that sets environment variables and launches Mono.                                                                                   |
-| `SaFiEngine.sln`                            | Solution file at repo root. Used by IDEs (VS Code C# Dev Kit, OmniSharp) to discover the C# project. Not used by the Makefile build.                                                                                                           |
-| `managed/SaFiEngine.csproj`                 | .NET project file for IDE IntelliSense (autocomplete, go-to-definition). Targets `net10.0`. Not used by the Makefile build — `mcs` compiles directly from `VIEWER_CS`.                                                                         |
+| `Makefile`                                  | Top-level build orchestration: shader compilation, CMake invocation, `dotnet build`, and the `run` target that sets environment variables and launches the application.                                                                         |
+| `SaFiEngine.sln`                            | Solution file at repo root. Used by IDEs (VS Code C# Dev Kit, OmniSharp) to discover the C# projects and by `dotnet build`.                                                                                                                    |
+| `managed/SaFiEngine.csproj`                 | .NET library project for the engine. Targets `net10.0`, includes the Arch ECS NuGet package. Used by `dotnet build` and IDE IntelliSense.                                                                                                       |
 
 ## Build Pipeline
 
@@ -62,13 +65,16 @@ Running `make run` executes four steps in sequence:
 ### 1. Shader Compilation
 
 ```
-glslc native/shaders/shader.vert  → build/shaders/vert.spv
-glslc native/shaders/shader.frag  → build/shaders/frag.spv
-glslc native/shaders/ui.vert      → build/shaders/ui_vert.spv
-glslc native/shaders/ui.frag      → build/shaders/ui_frag.spv
+glslc native/shaders/shader.vert       → build/shaders/vert.spv
+glslc native/shaders/shader.frag       → build/shaders/frag.spv
+glslc native/shaders/ui.vert           → build/shaders/ui_vert.spv
+glslc native/shaders/ui.frag           → build/shaders/ui_frag.spv
+glslc native/shaders/shadow.vert       → build/shaders/shadow_vert.spv
+glslc native/shaders/shadow_point.vert → build/shaders/shadow_point_vert.spv
+glslc native/shaders/shadow_point.frag → build/shaders/shadow_point_frag.spv
 ```
 
-Each `.vert` and `.frag` file is compiled from GLSL to SPIR-V using Google's `glslc` compiler. The SPIR-V binaries land in `build/shaders/` where the renderer loads them at init.
+`glslc` compiles each GLSL file to SPIR-V. The binaries land in `build/shaders/` where the renderer loads them at init.
 
 ### 2. Native Library Build
 
@@ -82,49 +88,68 @@ CMake configures and builds the C++ code into `build/librenderer.dylib`. A symli
 ### 3. C# Compilation
 
 ```
-mcs -out:build/Viewer.exe managed/runtime/Viewer.cs managed/core/World.cs \
-    managed/core/Components.cs managed/core/Scripting.cs managed/rendering/NativeBridge.cs \
-    managed/core/FreeCameraState.cs \
-    managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs \
-    game_logic/Game.cs game_logic/GameConstants.cs \
-    game_logic/features/GameFeatureModules.cs \
-    game_logic/systems/MovementCapabilities.cs \
-    game_logic/systems/InputMovementSystem.cs game_logic/systems/TimerSystem.cs \
-    game_logic/systems/PhysicsSystem.cs game_logic/systems/CameraSystems.cs \
-    game_logic/systems/LightSyncSystem.cs game_logic/systems/HierarchyTransformSystem.cs \
-    game_logic/systems/DebugSystems.cs game_logic/systems/RenderSyncSystem.cs
+dotnet build Viewer.csproj -c Release
 ```
 
-All managed source files listed in the Makefile's `MANAGED_CS` and `GAMELOGIC_CS_FILES` variables are compiled into a single Mono executable.
+This builds three projects via `dotnet build`:
+
+| Project | Output | Description |
+|---------|--------|-------------|
+| `managed/SaFiEngine.csproj` | `SaFiEngine.dll` | Engine library + Arch ECS NuGet |
+| `game_logic/GameLogic.csproj` | `GameLogic.dll` | Game code (auto-discovers all `.cs` files) |
+| `Viewer.csproj` | Executable | Entry point, references both libraries |
+
+Engine files in `managed/` use explicit `<Compile Include="...">` entries. Game files in `game_logic/` are auto-discovered by `dotnet build` (default compile items).
 
 ### 4. Run
 
 ```bash
 DYLD_LIBRARY_PATH=build:/opt/homebrew/lib \
 VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json \
-    mono build/Viewer.exe
+    dotnet run --project Viewer.csproj -c Release --no-build
 ```
 
-`DYLD_LIBRARY_PATH` tells Mono where to find `librenderer.dylib` (and GLFW/MoltenVK from Homebrew). `VK_ICD_FILENAMES` points Vulkan's loader to the MoltenVK ICD so that Vulkan runs on top of Metal.
+`DYLD_LIBRARY_PATH` tells the runtime where to find `librenderer.dylib` and `libjoltc.dylib` (in `build/`) and GLFW/MoltenVK (from Homebrew). `VK_ICD_FILENAMES` points Vulkan's loader to the MoltenVK ICD so that Vulkan runs on top of Metal.
 
-## Triple-Pipeline Architecture
+## Pipeline Architecture
 
-The renderer runs **three graphics pipelines** within a single Vulkan render pass. All pipelines share the same swapchain framebuffers and command buffers, but they have different pipeline states.
+The renderer runs **five graphics pipelines** across **two render passes** with different pipeline states.
 
-### 3D Scene Pipeline
+### Shadow Pass (runs first, depth-only)
+
+#### Shadow Pipeline
+
+Depth-only rendering for directional and spot lights into 2D shadow maps.
+
+| Setting        | Value                                              |
+| -------------- | -------------------------------------------------- |
+| Shader         | `shadow.vert` (no fragment shader, auto depth)     |
+| Face culling   | None (`VK_CULL_MODE_NONE`)                         |
+| Depth bias     | Enabled                                            |
+
+#### Point Shadow Pipeline
+
+Depth into cubemap faces (6 passes per point light) for omnidirectional shadows.
+
+| Setting        | Value                                                          |
+| -------------- | -------------------------------------------------------------- |
+| Shaders        | `shadow_point.vert`, `shadow_point.frag`                       |
+| Output         | Fragment writes linear distance for omnidirectional comparison  |
+
+### Main Pass (color + depth)
+
+#### 3D Scene Pipeline
 
 | Setting        | Value                                                                      |
 | -------------- | -------------------------------------------------------------------------- |
 | Depth test     | Enabled (`VK_COMPARE_OP_LESS`)                                             |
 | Face culling   | Back-face culling                                                          |
-| Shading        | Blinn-Phong with up to 8 dynamic lights                                    |
+| Shading        | Blinn-Phong with up to 8 dynamic lights + shadow sampling                  |
 | Vertex format  | `Vertex` -- position, normal, color, UV                                    |
-| Descriptors    | Set 0: view/proj UBO. Set 1: light UBO. Set 2: base color texture sampler. |
+| Descriptors    | Set 0: view/proj UBO, shadow UBOs, shadow map samplers. Set 1: light UBO. Set 2: base color texture sampler. |
 | Push constants | `mat4 model` -- per-entity model matrix                                    |
 
-The 3D pipeline renders all opaque scene geometry first.
-
-### Debug Wireframe Pipeline
+#### Debug Wireframe Pipeline
 
 | Setting        | Value                                                               |
 | -------------- | ------------------------------------------------------------------- |
@@ -133,12 +158,11 @@ The 3D pipeline renders all opaque scene geometry first.
 | Face culling   | None                                                                |
 | Polygon mode   | `VK_POLYGON_MODE_LINE` (requires `fillModeNonSolid` device feature) |
 | Vertex format  | Same `Vertex` as 3D pipeline                                        |
-| Descriptors    | Same layout as 3D pipeline (set 0: UBOs, set 1: material texture)   |
 | Push constants | Same `mat4 model` as 3D pipeline                                    |
 
-The debug wireframe pipeline renders **after** 3D geometry and **before** the UI overlay, but only when the debug overlay is enabled (`debugOverlayEnabled_ == true`). Debug entities are stored in a separate `debugEntities_` list and use meshes from the shared combined vertex/index buffers. Created alongside the 3D pipeline in `createGraphicsPipeline()` by modifying rasterizer and depth-stencil state.
+Renders only when the debug overlay is enabled. Debug entities are stored in a separate `debugEntities_` list and use meshes from the shared combined vertex/index buffers.
 
-### UI Overlay Pipeline
+#### UI Overlay Pipeline
 
 | Setting        | Value                                                                 |
 | -------------- | --------------------------------------------------------------------- |
@@ -149,7 +173,7 @@ The debug wireframe pipeline renders **after** 3D geometry and **before** the UI
 | Descriptors    | `COMBINED_IMAGE_SAMPLER` bound to the font atlas (512x512 `R8_UNORM`) |
 | Push constants | `vec2 screenSize` -- for pixel-to-NDC conversion                      |
 
-The UI pipeline renders **after** all 3D geometry but **before** `vkCmdEndRenderPass`. It uses host-visible, persistently-mapped vertex buffers (one per frame-in-flight, max 4096 vertices) so that C# can write UI vertices directly without staging copies. The font atlas is baked once at init from `assets/fonts/RobotoMono-Regular.ttf` using stb_truetype.
+Uses host-visible, persistently-mapped vertex buffers (one per frame-in-flight, max 4096 vertices) so C# can write UI vertices directly without staging copies. The font atlas is baked once at init from `assets/fonts/RobotoMono-Regular.ttf` using stb_truetype.
 
 ## Where to Edit
 
@@ -172,8 +196,6 @@ Every new function exposed to C# requires changes in **three files**:
 :::tip Where to Edit -- Adding a New C# File
 The project uses two folders for C# code:
 
-- **Engine files** (`managed/`) -- Add to the appropriate subdirectory (`core/`, `rendering/`, `physics/`, or `runtime/`) and add the path to `MANAGED_CS` in the Makefile. These are stable engine internals.
-- **Game files** (`game_logic/`) -- Add the path to `GAMELOGIC_CS_FILES` in the Makefile. Feature modules go in `game_logic/features/` and systems go in `game_logic/systems/` using the `partial class Systems` pattern. These are user-editable game logic files and are hot-reloadable with `make dev`.
-
-`managed/SaFiEngine.csproj` uses explicit `<Compile Include="...">` entries for IntelliSense. When adding engine files, update both the Makefile and `managed/SaFiEngine.csproj`.
+- **Engine files** (`managed/`) -- Add to the appropriate subdirectory (`core/`, `rendering/`, `physics/`, or `runtime/`) and add the path to `managed/SaFiEngine.csproj` `<Compile Include="...">` entries. These are stable engine internals.
+- **Game files** (`game_logic/`) -- Just create the file. `dotnet build` auto-discovers all `.cs` files via default compile items. Feature modules go in `game_logic/features/` and systems go in `game_logic/systems/` using the `partial class Systems` pattern. These are user-editable game logic files and are hot-reloadable with `make dev`.
 :::

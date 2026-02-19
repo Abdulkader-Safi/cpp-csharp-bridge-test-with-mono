@@ -7,18 +7,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 make run             # Build everything and run the Vulkan viewer
 make dev             # Build and run with hot reload (edit C# game logic live)
-make viewer          # Build shaders + C++ dylib + physics dylib + C# exe (no run)
+make viewer          # Build shaders + C++ dylib + physics dylib + C# assemblies (no run)
 make app             # Build macOS .app bundle
 make shaders         # Compile GLSL → SPIR-V only
+make test            # Run engine smoke tests
 make install         # Build engine + install safi CLI to ~/.safi-engine/
 make clean           # Remove all build artifacts
 ```
 
-The build pipeline has four stages: GLSL→SPIR-V (`glslc`), C++ renderer→`build/librenderer.dylib` (CMake), joltc→`build/libjoltc.dylib` (CMake), C#→`build/Viewer.exe` (`mcs`). `make run` sets `DYLD_LIBRARY_PATH` and `VK_ICD_FILENAMES` automatically. There is no test suite — verification is done visually via `make run`.
+The build pipeline has four stages: GLSL→SPIR-V (`glslc`), C++ renderer→`build/librenderer.dylib` (CMake), joltc→`build/libjoltc.dylib` (CMake), C#→assemblies (`dotnet build`). `make run` sets `DYLD_LIBRARY_PATH` and `VK_ICD_FILENAMES` automatically.
 
 ## Architecture
 
-C# (Mono) owns the main loop and all game logic. C++ owns Vulkan rendering. Jolt Physics runs via a separate C API (`joltc`). All cross-language communication is via P/Invoke.
+C# (.NET/CoreCLR) owns the main loop and all game logic. C++ owns Vulkan rendering. Jolt Physics runs via a separate C API (`joltc`). All cross-language communication is via P/Invoke.
 
 ```
 C# Engine (managed/)              C++ Renderer (native/)        Physics (native/joltc/)
@@ -30,12 +31,13 @@ C# Engine (managed/)              C++ Renderer (native/)        Physics (native/
 Two-folder structure separates engine from game code:
 
 - **`managed/`** — Engine (user doesn't edit), organized into subdirectories:
-  - `core/` — World.cs, Components.cs, FreeCameraState.cs
+  - `core/` — World.cs (wraps Arch ECS), Components.cs, Scripting.cs, FreeCameraState.cs
   - `rendering/` — NativeBridge.cs
   - `physics/` — PhysicsBridge.cs, PhysicsWorld.cs
   - `runtime/` — Viewer.cs, HotReload.cs
 - **`game_logic/`** — Game code (user edits): Game.cs, GameConstants.cs
-  - `systems/` — One file per system (partial class pattern): InputMovementSystem.cs, TimerSystem.cs, PhysicsSystem.cs, CameraSystems.cs, LightSyncSystem.cs, HierarchyTransformSystem.cs, DebugSystems.cs, RenderSyncSystem.cs
+  - `systems/` — One file per system (partial class pattern): InputMovementSystem.cs, TimerSystem.cs, PhysicsSystem.cs, CameraSystems.cs, LightSyncSystem.cs, HierarchyTransformSystem.cs, DebugSystems.cs, RenderSyncSystem.cs, MovementCapabilities.cs
+  - `features/` — GameFeatureModules.cs (system registration)
 - **`native/`** — C++ renderer, organized into subdirectories:
   - `renderer.h` — Shared VulkanRenderer class declaration
   - `bridge.cpp` — `extern "C"` wrappers for P/Invoke
@@ -45,6 +47,16 @@ Two-folder structure separates engine from game code:
 
 - **`cli/`** — `safi` CLI script for project scaffolding
 - **`templates/`** — Starter `game_logic/` files copied by `safi new`
+- **`tests/`** — Engine smoke tests (`tests/Tests.csproj`)
+
+**Project structure (3 C# projects):**
+
+```
+managed/SaFiEngine.csproj      → Library (Engine DLLs) + Arch NuGet ref
+game_logic/GameLogic.csproj    → Library (GameLogic.dll) refs Engine
+Viewer.csproj (root)           → Exe, refs Engine + GameLogic, contains Viewer.cs
+tests/Tests.csproj             → Exe, refs Engine, runs smoke tests
+```
 
 **Adding a new renderer function** requires changes in three places:
 
@@ -52,19 +64,44 @@ Two-folder structure separates engine from game code:
 2. `native/bridge.cpp` — `extern "C"` wrapper
 3. `managed/rendering/NativeBridge.cs` — `[DllImport("renderer")]` declaration
 
-**Adding a new C# game file:** add to `game_logic/` (or `game_logic/systems/`) and `GAMELOGIC_CS_FILES` in the Makefile. `GAMELOGIC_CS` references `GAMELOGIC_CS_FILES` so only one list to maintain. Auto-included in hot reload via recursive file discovery.
+**Adding a new C# game file:** add to `game_logic/` or `game_logic/systems/`. Auto-discovered by `dotnet build` (default compile items) and by hot reload's recursive file discovery.
 
-**Adding a new engine C# file:** add to the appropriate `managed/` subdirectory and both `MANAGED_CS` and `ENGINE_CS` in the Makefile.
+**Adding a new engine C# file:** add to the appropriate `managed/` subdirectory and include it in `managed/SaFiEngine.csproj` `<Compile>` items.
 
 **Adding a new GLSL shader:** add compilation rules and SPV targets in the Makefile, then add to the `shaders:` dependency list.
 
-## ECS Pattern
+## ECS Pattern (Arch ECS)
 
-- **Components** are plain C# classes (data only, no behavior, must be reference types) in `managed/core/Components.cs`
+The engine uses [Arch ECS](https://github.com/genaray/Arch) for archetype-based entity storage with struct components.
+
+- **Components** are C# structs (data only, no behavior) in `managed/core/Components.cs`
 - **Systems** are `static void Name(World world)` methods in `game_logic/systems/` (one file per system, using `partial class Systems`)
 - **System order matters:** register input systems first, `RenderSyncSystem` always last
-- `world.Query(typeof(A), typeof(B))` returns entities with ALL specified components
+- `world.Query(typeof(A), typeof(B))` returns entity IDs with ALL specified components
 - Despawning cascade-deletes children (via `Hierarchy` component) and cleans up renderer + physics resources
+
+**Component access patterns (struct components require `ref` for mutation):**
+
+```csharp
+// Reading + mutating a component (use ref to mutate in-place)
+ref var tr = ref world.GetRef<Transform>(entityId);
+tr.Position.X += 1f;  // mutates the actual component
+
+// Checking if entity has a component (structs can't be null)
+if (world.HasComponent<Camera>(entityId))
+{
+    ref var cam = ref world.GetRef<Camera>(entityId);
+    // use cam...
+}
+
+// Adding a component
+world.AddComponent(entityId, new Movable { Speed = 5f });
+
+// Querying entities
+List<int> entities = world.Query(typeof(Transform), typeof(Rigidbody));
+```
+
+**World.cs internals:** `ECS.World` wraps `Arch.Core.World` with a `Dictionary<int, Entity>` mapping. The public API uses `int` entity IDs. Arch is an implementation detail.
 
 Built-in system chain (registered in `game_logic/Game.cs`):
 
@@ -130,45 +167,40 @@ Enable per-light via `Light.CastShadow = true` in C#.
 
 ## Hot Reload (Dev Mode)
 
-`make dev` splits C# into three assemblies:
+`make dev` uses `dotnet build` with `AssemblyLoadContext` (collectible) for true assembly unloading.
 
-- **Engine.dll** (stable) — World, Components, NativeBridge, PhysicsBridge, PhysicsWorld, FreeCameraState
+- **Engine assemblies** (stable) — SaFiEngine.dll + Arch.dll
 - **GameLogic.dll** (hot-reloadable) — all `game_logic/**/*.cs` files
-- **ViewerDev.exe** — Viewer + HotReload, compiled with `-define:HOT_RELOAD`
+- **Viewer** — loads both, passes `--hot-reload` flag at runtime
 
-On save, `FileSystemWatcher` recompiles `GameLogic.dll`, calls `world.Reset()` (which removes all physics bodies, despawns entities, clears lights), then re-invokes `Game.Setup(world)` from the new assembly.
+On save, `FileSystemWatcher` triggers `dotnet build game_logic/GameLogic.csproj`, loads the new assembly into a collectible `AssemblyLoadContext`, calls `world.Reset()` (removes all physics bodies, despawns entities, clears lights), then re-invokes `Game.Setup(world)` from the new assembly. The previous context is unloaded.
 
-Limitations: only `game_logic/` is hot-reloadable; old assemblies leak (Mono can't unload); static fields reset on reload.
+Limitations: only `game_logic/` is hot-reloadable; static fields reset on reload.
 
-## IDE IntelliSense
+## C# Notes
 
-`SaFiEngine.sln`, `managed/SaFiEngine.csproj`, and `game_logic/GameLogic.csproj` exist for IDE IntelliSense only — they do NOT affect the `make` build. The Makefile compiles C# directly with `mcs`. Run `dotnet restore` once after cloning to generate project assets the language server needs. Keep `.csproj` file paths in sync with the subdirectory layout when files move.
-
-## Mono/mcs C# Compatibility
-
-The project compiles with `mcs` (Mono), not `dotnet build`. Key limitations:
-
-- **No C# 7 ValueTuple named fields.** Named field access (`.name`) fails with "inaccessible due to protection level". Use plain classes instead.
 - **`ECS.Timer` shadows `System.Threading.Timer`.** Always fully qualify as `System.Threading.Timer` inside the `ECS` namespace.
+- The engine targets .NET 10.0 (`net10.0`). Modern C# features (records, pattern matching, ref returns, Span<T>) are available.
+- Arch NuGet package (`Arch` v2.1.0) requires `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` in the engine `.csproj`.
 
 ## CLI Tool (`safi`)
 
-The `safi` CLI (`cli/safi`, ~280 lines bash) lets users create standalone game projects without cloning the engine repo. `make install` builds the engine and copies everything to `~/.safi-engine/`, then symlinks the CLI to `/usr/local/bin/safi`.
+The `safi` CLI (`cli/safi`) lets users create standalone game projects without cloning the engine repo. `make install` builds the engine and copies everything to `~/.safi-engine/`, then symlinks the CLI to `/usr/local/bin/safi`.
 
 ```bash
 safi new my-game     # Scaffold a new game project from templates/
 cd my-game
 safi run             # Compile game_logic/ against Engine.dll and run
-safi dev             # Hot reload mode (same 3-assembly split as make dev)
+safi dev             # Hot reload mode
 safi build           # macOS .app bundle
 safi clean           # Remove build/
 ```
 
-**Key mechanism:** The CLI symlinks engine resources (`Engine.dll`, `*.dylib`, `*.spv`, fonts) into the game project's `build/` and `assets/` directories. The C++ renderer loads shaders/fonts from hardcoded relative paths, so symlinks make everything resolve with zero C++ changes.
+**Key mechanism:** The CLI symlinks engine resources (`Engine.dll`, `Arch.dll`, `*.dylib`, `*.spv`, fonts) into the game project's `build/` and `assets/` directories. The C++ renderer loads shaders/fonts from hardcoded relative paths, so symlinks make everything resolve with zero C++ changes.
 
-- **`templates/`** — Starter game files copied by `safi new`: `game_logic/Game.cs`, `GameConstants.cs`, and all 8 system files. The template `Game.cs` creates a minimal scene (sun, ground plane, red box with camera).
+- **`templates/`** — Starter game files copied by `safi new`: `game_logic/Game.cs`, `GameConstants.cs`, and all system files. Three template variants: base (rotation), first-person, third-person.
 - **`cli/safi`** — The CLI script itself. Also installed to `~/.safi-engine/bin/safi`.
-- **`.safi`** — Project marker file in generated projects (contains `project_name` and `engine_version`).
+- **`.safi`** — Project marker file in generated projects (contains `project_name`, `engine_version`, `starter_template`).
 
 ## Documentation Site
 

@@ -4,20 +4,21 @@
 
 ## How It Works
 
-The engine splits C# into three assemblies:
+The engine uses `dotnet build` with collectible `AssemblyLoadContext` for true assembly unloading:
 
-| Assembly        | Contents                                         | Reloadable? |
-| --------------- | ------------------------------------------------ | ----------- |
-| `Engine.dll`    | World, Scripting contracts, Components, NativeBridge, FreeCameraState | No          |
-| `GameLogic.dll` | Game.cs, GameConstants.cs, feature modules, systems/\*.cs             | Yes         |
-| `ViewerDev.exe` | Viewer.cs + HotReload.cs                         | No          |
+| Assembly          | Contents                                                                  | Reloadable? |
+| ----------------- | ------------------------------------------------------------------------- | ----------- |
+| `SaFiEngine.dll`  | World, Scripting contracts, Components, NativeBridge, FreeCameraState     | No          |
+| `Arch.dll`        | Arch ECS library (NuGet dependency)                                       | No          |
+| `GameLogic.dll`   | Game.cs, GameConstants.cs, feature modules, systems/\*.cs                 | Yes         |
 
 A `FileSystemWatcher` monitors `game_logic/` for `.cs` changes. On save:
 
-1. All `.cs` files in `game_logic/` are auto-discovered and recompiled into a new `GameLogic.dll`
-2. The new assembly is loaded via reflection
-3. The world is **fully reset** — all entities are despawned (with native renderer cleanup), component stores and systems are cleared, and all 8 light slots are cleared
+1. `dotnet build game_logic/GameLogic.csproj` recompiles `GameLogic.dll`
+2. The new assembly is loaded into a fresh collectible `AssemblyLoadContext`
+3. The world is **fully reset** — all entities despawned, systems cleared, and light slots cleared
 4. `Game.Setup(world)` is re-invoked from the new assembly, rebuilding the entire scene
+5. The previous `AssemblyLoadContext` is unloaded, freeing the old assembly
 
 This means **any** game logic change takes effect immediately:
 
@@ -44,6 +45,5 @@ Then edit any file in `game_logic/` and save. The console will show:
 ## Limitations
 
 - Only `game_logic/` files are hot-reloadable. Engine changes in `managed/` require a restart.
-- Old assemblies leak memory (Mono cannot unload assemblies). Restart after many reloads.
 - Static fields in `systems/*.cs` and `GameConstants.cs` values reset on each reload.
-- `make run` and `make app` are unaffected — they compile everything into a single `Viewer.exe` with no hot reload code.
+- `make run` and `make app` are unaffected — they run without hot reload code.

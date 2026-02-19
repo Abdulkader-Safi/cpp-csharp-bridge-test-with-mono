@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ECS;
 
 class Viewer
@@ -14,24 +15,22 @@ class Viewer
         var world = new World();
         Game.Setup(world);
 
-#if HOT_RELOAD
-        HotReload.Start();
-#endif
+        bool hotReload = args.Contains("--hot-reload");
+        if (hotReload)
+            HotReload.Start();
 
         while (!NativeBridge.renderer_should_close())
         {
             NativeBridge.renderer_poll_events();
             world.UpdateTime();
-#if HOT_RELOAD
-            HotReload.TryReload(world);
-#endif
+            if (hotReload)
+                HotReload.TryReload(world);
             world.RunSystems();
             NativeBridge.renderer_render_frame();
         }
 
-#if HOT_RELOAD
-        HotReload.Stop();
-#endif
+        if (hotReload)
+            HotReload.Stop();
         PhysicsWorld.Instance.Shutdown();
         NativeBridge.renderer_cleanup();
     }

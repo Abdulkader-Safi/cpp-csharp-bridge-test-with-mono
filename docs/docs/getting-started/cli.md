@@ -15,7 +15,7 @@ This builds the engine and copies everything to `~/.safi-engine/`:
 ```
 ~/.safi-engine/
   bin/safi              # CLI script (linked into PATH: /usr/local/bin or ~/.local/bin)
-  lib/                  # Engine.dll, librenderer.dylib, libjoltc.dylib
+  lib/                  # Engine.dll, Arch.dll, librenderer.dylib, libjoltc.dylib
   shaders/              # Compiled .spv shader files
   assets/fonts/         # RobotoMono-Regular.ttf
   templates/            # Viewer.cs, HotReload.cs, starter game_logic templates
@@ -90,8 +90,8 @@ safi run
 Behind the scenes:
 
 1. Symlinks engine libraries, shaders, and fonts into `build/`
-2. Compiles `game_logic/**/*.cs` + `Viewer.cs` against `Engine.dll`
-3. Runs with `mono` using the correct `DYLD_LIBRARY_PATH` and Vulkan ICD
+2. Compiles `game_logic/` via `dotnet build` against the engine
+3. Runs with `dotnet run` using the correct `DYLD_LIBRARY_PATH` and Vulkan ICD
 
 ### `safi dev`
 
@@ -101,15 +101,7 @@ Hot reload mode — edit `game_logic/` files and see changes live without restar
 safi dev
 ```
 
-This uses the same three-assembly split as `make dev` in the engine repo:
-
-| Assembly        | Contents                        | Reloadable? |
-| --------------- | ------------------------------- | ----------- |
-| `Engine.dll`    | World, Components, NativeBridge | No          |
-| `GameLogic.dll` | Game.cs, systems/\*.cs          | Yes         |
-| `ViewerDev.exe` | Viewer + HotReload              | No          |
-
-Save any `.cs` file in `game_logic/` and the engine auto-recompiles and reloads your game code.
+Only `GameLogic.dll` is hot-reloadable; engine assemblies remain stable. Save any `.cs` file in `game_logic/` and the engine auto-recompiles and reloads your game code. See [Hot Reload](/features/hot-reload) for details.
 
 ### `safi build`
 
@@ -136,6 +128,7 @@ The CLI avoids modifying the C++ renderer by using **symlinks**. When you run `s
 
 ```
 build/Engine.dll          -> ~/.safi-engine/lib/Engine.dll
+build/Arch.dll            -> ~/.safi-engine/lib/Arch.dll
 build/librenderer.dylib   -> ~/.safi-engine/lib/librenderer.dylib
 build/libjoltc.dylib      -> ~/.safi-engine/lib/libjoltc.dylib
 build/shaders/*.spv       -> ~/.safi-engine/shaders/*.spv

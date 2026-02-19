@@ -1,13 +1,13 @@
 # Safi Game Engine
 
-A **Bevy-inspired Entity Component System** where C# owns the game logic (components, systems, queries) and C++ is the rendering backend (Vulkan, multi-entity draw calls).
+A **Bevy-inspired Entity Component System** where C# owns the game logic (components, systems, queries) and C++ is the rendering backend (Vulkan, multi-entity draw calls). The ECS is powered by [Arch](https://github.com/genaray/Arch) — an archetype-based storage with struct components for cache-friendly iteration.
 
 ## Architecture
 
 ```
-C# (Mono)                          C++ (Vulkan)
+C# (.NET/CoreCLR)                  C++ (Vulkan)
 ┌─────────────────────┐            ┌──────────────────────┐
-│  World              │            │  VulkanRenderer      │
+│  World (Arch ECS)   │            │  VulkanRenderer      │
 │   ├─ Entities       │            │   ├─ Meshes (GPU)    │
 │   ├─ Components     │  P/Invoke  │   ├─ Entities        │
 │   ├─ Systems ───────┼───────────>│   ├─ Lights (UBO)    │
@@ -47,6 +47,7 @@ The C# `World` tracks entities and their components. Systems run each frame, que
 | Textures & UV mapping (glTF base color textures)              | Done   |
 | Physics (Jolt Physics via joltc — rigid bodies, colliders)    | Done   |
 | Fixed timestep (1/60s accumulator for physics)                | Done   |
+| Real-time shadows (directional, point, spot with PCF)         | Done   |
 
 ## Next Steps
 

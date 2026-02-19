@@ -4,7 +4,7 @@ pageType: home
 hero:
   name: Safi Game Engine
   text: ECS Game Engine
-  tagline: Bevy-inspired ECS in C# with Vulkan rendering in C++
+  tagline: Arch ECS in C# with Vulkan rendering in C++
   actions:
     - theme: brand
       text: Quick Start
@@ -14,10 +14,10 @@ hero:
       link: https://github.com/Abdulkader-Safi/Safi-ECS-Game-Engine
 features:
   - title: Entity Component System
-    details: C# owns game logic — entities, components, systems, and queries. Data-oriented design inspired by Bevy.
+    details: Arch ECS with struct components and ref returns. Data-oriented design with archetype chunk storage for cache-friendly iteration.
     icon: "\U0001F3AE"
   - title: Vulkan Rendering
-    details: C++ rendering backend via MoltenVK. glTF loading, multi-entity draw calls, Blinn-Phong lighting, and texture mapping.
+    details: C++ rendering backend via MoltenVK. glTF loading, multi-entity draw calls, Blinn-Phong lighting, shadows, and texture mapping.
     icon: "\U0001F3A8"
   - title: P/Invoke Bridge
     details: Clean C#/C++ boundary via DllImport. Systems push transforms and lights to the GPU each frame.

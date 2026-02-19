@@ -1,6 +1,10 @@
 # Components
 
-A component is any C# class that holds data, not behavior. Components must be reference types (classes, not structs). All built-in components live in `managed/core/Components.cs`.
+A component is a C# **struct** that holds data, not behavior. Components are value types stored in archetype chunks for cache-friendly iteration. All built-in components live in `managed/core/Components.cs`.
+
+:::tip Struct Components
+Because components are structs, you must use `ref` to mutate them in place. See [World API](./world.md) for the `GetRef<T>` pattern.
+:::
 
 ## Utility Types
 
@@ -21,7 +25,7 @@ new Vec3(1f, 2f, 3f)     // (1, 2, 3)
 
 ### Color
 
-A utility class for representing RGBA colors. Used by `Light.LightColor`, `Collider.DebugColor`, and procedural mesh creation.
+A utility struct for representing RGBA colors. Used by `Light.LightColor`, `Collider.DebugColor`, and procedural mesh creation.
 
 ```csharp
 // From float values (alpha defaults to 1.0)
@@ -95,7 +99,7 @@ world.AddComponent(entity, new Transform {
 | `Rotation` | `Vec3` | `(0, 0, 0)` | Euler angles in degrees |
 | `Scale`    | `Vec3` | `(1, 1, 1)` | Per-axis scale          |
 
-`Transform.ToMatrix()` returns a column-major `float[16]` matching GLM's memory layout. The rotation order is Rz _ Ry _ Rx, matching a `glm::rotate` chain of X then Y then Z.
+`Transform.ToMatrix()` returns a column-major `float[16]` matching GLM's memory layout. The rotation order is Rz * Ry * Rx, matching a `glm::rotate` chain of X then Y then Z.
 
 ### MeshComponent
 
@@ -217,8 +221,7 @@ world.AddComponent(entity, new Light {
     LightColor = Color.White,
     Intensity = 1f,
     Direction = new Vec3(0f, -1f, 0f),
-    Radius = 10f,
-    InnerConeDeg = 12.5f, OuterConeDeg = 17.5f
+    CastShadow = true
 });
 ```
 
@@ -230,6 +233,7 @@ world.AddComponent(entity, new Light {
 | `Direction`                     | Direction vector as `Vec3` (for directional and spot lights)    |
 | `Radius`                        | Attenuation radius (for point and spot lights)                  |
 | `InnerConeDeg` / `OuterConeDeg` | Cone angles in degrees (for spot lights)                        |
+| `CastShadow`                    | Enable real-time shadow casting for this light (default `false`) |
 | `_LightIndex`                   | Assigned automatically by `LightSyncSystem` (engine-internal)   |
 
 ### Rigidbody
@@ -295,25 +299,36 @@ Fields prefixed with `_` are engine-managed and should not be set directly by ga
 
 ## Writing Custom Components
 
-Define a class — components are plain data holders:
+Define a struct — components are plain data holders with no behavior:
 
 ```csharp
 namespace ECS
 {
-    public class Health
+    public struct Health
     {
-        public float Current = 100f;
-        public float Max = 100f;
+        public float Current;
+        public float Max;
+
+        public Health()
+        {
+            Current = 100f;
+            Max = 100f;
+        }
     }
 
-    public class Velocity
+    public struct Velocity
     {
-        public Vec3 Value = new Vec3();
+        public Vec3 Value;
     }
 
-    public class Enemy
+    public struct Enemy
     {
-        public float AggroRange = 5f;
+        public float AggroRange;
+
+        public Enemy()
+        {
+            AggroRange = 5f;
+        }
     }
 }
 ```
@@ -326,5 +341,25 @@ int goblin = world.Spawn(
     new Health { Current = 50f, Max = 50f },
     new Enemy { AggroRange = 3f }
 );
-world.AddComponent(goblin, new MeshComponent()); // or use SpawnMeshEntity
 ```
+
+### Accessing Struct Components
+
+Because components are value types, you must use `ref` when you want to mutate them:
+
+```csharp
+// Read + mutate (ref required for changes to persist)
+ref var health = ref world.GetRef<Health>(goblin);
+health.Current -= 10f;  // actually modifies the stored component
+
+// Check existence (structs can't be null)
+if (world.HasComponent<Enemy>(entity))
+{
+    ref var enemy = ref world.GetRef<Enemy>(entity);
+    // use enemy...
+}
+```
+
+:::warning
+Without `ref`, you get a copy of the struct. Mutations on the copy won't affect the stored component.
+:::

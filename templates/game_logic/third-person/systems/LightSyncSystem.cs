@@ -12,8 +12,8 @@ namespace ECS
             foreach (int e in entities)
             {
                 if (slot >= 8) break;
-                var light = world.GetComponent<Light>(e);
-                var tr = world.GetComponent<Transform>(e);
+                ref var light = ref world.GetRef<Light>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
 
                 light._LightIndex = slot;
 

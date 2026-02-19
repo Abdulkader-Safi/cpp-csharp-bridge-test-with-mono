@@ -53,17 +53,18 @@ namespace ECS
             List<int> entities = world.Query(typeof(Movable), typeof(Transform), typeof(Rigidbody));
             foreach (int e in entities)
             {
-                var movable = world.GetComponent<Movable>(e);
-                var tr = world.GetComponent<Transform>(e);
-                var rb = world.GetComponent<Rigidbody>(e);
+                ref var movable = ref world.GetRef<Movable>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
+                ref var rb = ref world.GetRef<Rigidbody>(e);
                 if (!rb._BodyCreated)
                     continue;
 
                 float currentVx, currentVy, currentVz;
                 PhysicsWorld.Instance.GetLinearVelocity(e, out currentVx, out currentVy, out currentVz);
 
-                var cam = world.GetComponent<Camera>(e);
-                MovementCommand command = movementCapability_.Resolve(world, e, movable, cam);
+                bool hasCam = world.HasComponent<Camera>(e);
+                Camera cam = hasCam ? world.GetRef<Camera>(e) : default;
+                MovementCommand command = movementCapability_.Resolve(world, e, movable, hasCam ? cam : (Camera?)null);
 
                 bool grounded = Math.Abs(currentVy) < JumpGroundedVelocityEpsilon;
                 float accel = grounded
@@ -85,8 +86,7 @@ namespace ECS
                 }
 
                 // Face intended movement direction from input/camera mapping.
-                // This avoids A/D oscillation from tiny velocity fluctuations.
-                if (tr != null && command.HasFacing)
+                if (command.HasFacing)
                 {
                     float targetYawDeg = command.FacingYawDeg;
                     float maxTurnDelta = GameConstants.PlayerTurnSpeedDegPerSec * world.DeltaTime;

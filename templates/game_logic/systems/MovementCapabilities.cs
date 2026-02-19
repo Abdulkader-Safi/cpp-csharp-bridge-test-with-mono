@@ -1,3 +1,5 @@
+using System;
+
 namespace ECS
 {
     public sealed class RotationCommand
@@ -15,7 +17,7 @@ namespace ECS
     {
         public RotationCommand Resolve(World world, int entity, Movable movable)
         {
-            float speed = movable != null ? movable.Speed : 90f;
+            float speed = movable.Speed;
             float moveStep = speed * world.DeltaTime;
 
             float deltaYaw = 0f;
@@ -57,14 +59,11 @@ namespace ECS
         public RotationCommand Resolve(World world, int entity, Movable movable)
         {
             RotationCommand command = inner_.Resolve(world, entity, movable);
-            var modifier = world.GetComponent<MoveSpeedModifier>(entity);
-            if (modifier == null)
+            if (!world.HasComponent<MoveSpeedModifier>(entity))
                 return command;
 
-            float multiplier = modifier.Multiplier;
-            if (multiplier < 0f)
-                multiplier = 0f;
-
+            ref var modifier = ref world.GetRef<MoveSpeedModifier>(entity);
+            float multiplier = Math.Max(0f, modifier.Multiplier);
             command.DeltaPitchDeg *= multiplier;
             command.DeltaYawDeg *= multiplier;
             return command;

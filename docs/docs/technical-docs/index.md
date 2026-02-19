@@ -11,16 +11,16 @@ hero:
       link: /overview
     - theme: alt
       text: GitHub
-      link: https://github.com/safi-io/Safi-ECS-Game-Engine
+      link: https://github.com/Abdulkader-Safi/Safi-ECS-Game-Engine
   image:
     src: /rspress-icon.png
     alt: Safi Engine
 features:
   - title: Vulkan Rendering
-    details: Dual-pipeline architecture — 3D scene with Blinn-Phong shading plus a 2D UI overlay with alpha blending.
+    details: Five-pipeline architecture — shadow maps, 3D scene with Blinn-Phong shading, debug wireframes, and a 2D UI overlay.
     icon: "\u{1F5A5}"
   - title: C# ECS + C++ Backend
-    details: Game logic runs in C# (Mono) via an ECS. The native Vulkan renderer communicates through a P/Invoke bridge.
+    details: Game logic runs in C# (.NET/CoreCLR) with Arch ECS. The native Vulkan renderer communicates through a P/Invoke bridge.
     icon: "\u{1F517}"
   - title: glTF Mesh Loading
     details: Load meshes from glTF/GLB files with base color textures, or generate procedural primitives (box, sphere, capsule, etc.).

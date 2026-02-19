@@ -14,8 +14,8 @@ namespace ECS
             List<int> entities = world.Query(typeof(Movable), typeof(Transform));
             foreach (int e in entities)
             {
-                var mov = world.GetComponent<Movable>(e);
-                var tr = world.GetComponent<Transform>(e);
+                ref var mov = ref world.GetRef<Movable>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
                 RotationCommand command = rotationCapability_.Resolve(world, e, mov);
                 tr.Rotation.X += command.DeltaPitchDeg;
                 tr.Rotation.Y += command.DeltaYawDeg;

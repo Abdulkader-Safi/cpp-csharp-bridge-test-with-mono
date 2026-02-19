@@ -13,14 +13,14 @@ namespace ECS
 
     public interface IMovementCapability
     {
-        MovementCommand Resolve(World world, int entity, Movable movable, Camera cam);
+        MovementCommand Resolve(World world, int entity, Movable movable, Camera? cam);
     }
 
     public sealed class CameraRelativeMovementCapability : IMovementCapability
     {
-        public MovementCommand Resolve(World world, int entity, Movable movable, Camera cam)
+        public MovementCommand Resolve(World world, int entity, Movable movable, Camera? cam)
         {
-            float speed = movable != null ? movable.Speed : GameConstants.PlayerMoveSpeed;
+            float speed = movable.Speed;
             float inputX = 0f;
             float inputZ = 0f;
 
@@ -43,9 +43,10 @@ namespace ECS
 
             float moveDirX;
             float moveDirZ;
-            if (cam != null)
+            if (cam.HasValue)
             {
-                double yawRad = cam.Yaw * Transform.DegToRad;
+                var c = cam.Value;
+                double yawRad = c.Yaw * Transform.DegToRad;
                 float fwdX = -(float)Math.Sin(yawRad);
                 float fwdZ = -(float)Math.Cos(yawRad);
                 float rightX = -fwdZ;
@@ -88,13 +89,13 @@ namespace ECS
             inner_ = inner;
         }
 
-        public MovementCommand Resolve(World world, int entity, Movable movable, Camera cam)
+        public MovementCommand Resolve(World world, int entity, Movable movable, Camera? cam)
         {
             MovementCommand command = inner_.Resolve(world, entity, movable, cam);
-            var modifier = world.GetComponent<MoveSpeedModifier>(entity);
-            if (modifier == null)
+            if (!world.HasComponent<MoveSpeedModifier>(entity))
                 return command;
 
+            ref var modifier = ref world.GetRef<MoveSpeedModifier>(entity);
             float multiplier = Math.Max(0f, modifier.Multiplier);
             command.DesiredVx *= multiplier;
             command.DesiredVz *= multiplier;

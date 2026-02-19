@@ -9,13 +9,13 @@ namespace ECS
             List<int> entities = world.Query(typeof(Transform), typeof(MeshComponent));
             foreach (int e in entities)
             {
-                var tr = world.GetComponent<Transform>(e);
-                var mc = world.GetComponent<MeshComponent>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
+                ref var mc = ref world.GetRef<MeshComponent>(e);
 
                 if (mc._RendererEntityId >= 0)
                 {
-                    var wt = world.GetComponent<WorldTransform>(e);
-                    float[] matrix = (wt != null) ? wt.Matrix : tr.ToMatrix();
+                    bool hasWt = world.HasComponent<WorldTransform>(e);
+                    float[] matrix = hasWt ? world.GetRef<WorldTransform>(e).Matrix : tr.ToMatrix();
                     NativeBridge.SetEntityTransform(mc._RendererEntityId, matrix);
                 }
             }

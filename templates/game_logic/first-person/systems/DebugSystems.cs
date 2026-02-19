@@ -56,8 +56,8 @@ namespace ECS
 
             foreach (int e in entities)
             {
-                var col = world.GetComponent<Collider>(e);
-                var tr = world.GetComponent<Transform>(e);
+                ref var col = ref world.GetRef<Collider>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
 
                 // Skip planes (too large to render meaningfully)
                 if (col.Shape == ShapeType.Plane) continue;

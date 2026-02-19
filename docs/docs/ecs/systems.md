@@ -1,28 +1,55 @@
 # Systems
 
-Systems are still authored as `static void SystemName(World world)` methods in `game_logic/systems/`, but the recommended registration style is now:
+Systems are static methods that operate on entities each frame. They query for entities with specific components, then read and mutate component data using `ref` returns.
 
-1. Wrap each system in an `IGameSystem` adapter/decorator.
-2. Group registration in `IFeatureModule` classes.
-3. Register modules from `Game.Setup`.
+## Writing a System
 
-## Hybrid ECS Style
+Systems follow the signature `static void SystemName(World world)`:
 
-### 1) System Pipeline Core
+```csharp
+public static void GravitySystem(World world)
+{
+    List<int> entities = world.Query(typeof(Transform), typeof(Rigidbody));
+    foreach (int e in entities)
+    {
+        ref var tr = ref world.GetRef<Transform>(e);
+        tr.Position.Y -= 9.8f * world.DeltaTime;
+    }
+}
+```
 
-Built-in frame pipeline:
+Key patterns:
+- Use `world.Query(typeof(A), typeof(B))` to find entities with required components
+- Use `ref var x = ref world.GetRef<T>(e)` to read and mutate struct components
+- Use `world.HasComponent<T>(e)` to check for optional components (structs can't be null)
+
+### Checking for Optional Components
+
+```csharp
+// Struct components can't be null — use HasComponent instead
+if (world.HasComponent<MoveSpeedModifier>(entity))
+{
+    ref var mod = ref world.GetRef<MoveSpeedModifier>(entity);
+    speed *= mod.Multiplier;
+}
+```
+
+## System Pipeline
+
+Built-in frame pipeline (registered in `game_logic/Game.cs`):
 
 1. `InputMovementSystem`
 2. `TimerSystem`
 3. `PhysicsSystem`
-4. `CameraFollowSystem`
-5. `LightSyncSystem`
-6. `HierarchyTransformSystem`
-7. `DebugOverlaySystem`
-8. `DebugColliderRenderSystem`
-9. `RenderSyncSystem` (always last)
+4. `FreeCameraSystem`
+5. `CameraFollowSystem`
+6. `LightSyncSystem`
+7. `HierarchyTransformSystem`
+8. `DebugOverlaySystem`
+9. `DebugColliderRenderSystem`
+10. `RenderSyncSystem` (always last)
 
-### 2) Feature Modules
+## Feature Modules
 
 Use modules to own ordering and keep `Game.cs` small:
 
@@ -40,21 +67,6 @@ public sealed class CoreGameplayFeatureModule : IFeatureModule
 }
 ```
 
-### 3) Decorated Capabilities
-
-For complex gameplay rules, keep system bodies thin and move behavior into capabilities:
-
-```csharp
-public interface IMovementCapability
-{
-    MovementCommand Resolve(World world, int entity, Movable movable, Camera cam);
-}
-```
-
-`InputMovementSystem` calls the capability chain, then applies resulting velocity/rotation.
-
-## Registration
-
 Register modules from `Game.Setup(world)`:
 
 ```csharp
@@ -63,16 +75,25 @@ for (int i = 0; i < modules.Length; i++)
     modules[i].Register(world);
 ```
 
-This replaces hand-writing a long `world.AddSystem(...)` list in `Game.cs`.
+## Decorated Capabilities
+
+For complex gameplay rules, keep system bodies thin and move behavior into capabilities:
+
+```csharp
+public interface IMovementCapability
+{
+    MovementCommand Resolve(World world, int entity, Movable movable, Camera? cam);
+}
+```
+
+`InputMovementSystem` calls the capability chain, then applies the resulting velocity/rotation. `Camera?` is nullable -- it is `null` when the entity has no camera.
 
 ## Decorator Usage
 
-Common decorators:
+- `ExceptionShieldSystemDecorator` -- isolates per-system failures
+- `ConditionalSystemDecorator` -- runs systems only when a condition is true (e.g., debug-only systems)
 
-- `ExceptionShieldSystemDecorator`: isolates per-system failures.
-- `ConditionalSystemDecorator`: runs systems only when conditions are true (for example debug-only systems).
-
-Example:
+Example wrapping a debug system with both:
 
 ```csharp
 world.AddSystem(new ConditionalSystemDecorator(
@@ -82,18 +103,19 @@ world.AddSystem(new ConditionalSystemDecorator(
     _ => GameConstants.Debug));
 ```
 
-## Writing Custom Systems
+## Custom System Registration
 
 Keep custom systems as plain static functions, then register through modules:
 
 ```csharp
-public static void GravitySystem(World world)
+public static void HealthSystem(World world)
 {
-    var entities = world.Query(typeof(Transform), typeof(Velocity));
+    List<int> entities = world.Query(typeof(Health));
     foreach (int e in entities)
     {
-        var vel = world.GetComponent<Velocity>(e);
-        vel.Value.Y -= 9.8f * world.DeltaTime;
+        ref var health = ref world.GetRef<Health>(e);
+        if (health.Current <= 0f)
+            world.Despawn(e);
     }
 }
 ```
@@ -101,7 +123,7 @@ public static void GravitySystem(World world)
 Inside a module:
 
 ```csharp
-world.AddSystem(FeatureSystemFactory.Safe("GravitySystem", GravitySystem));
+world.AddSystem(FeatureSystemFactory.Safe("HealthSystem", HealthSystem));
 ```
 
 :::tip

@@ -1,11 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>Library</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>ECS</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../managed/runtime/Viewer.cs" Link="Viewer.cs" />
     <ProjectReference Include="../managed/SaFiEngine.csproj" />
   </ItemGroup>
 </Project>

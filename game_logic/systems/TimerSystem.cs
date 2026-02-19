@@ -9,7 +9,7 @@ namespace ECS
             List<int> entities = world.Query(typeof(Timer));
             foreach (int e in entities)
             {
-                var timer = world.GetComponent<Timer>(e);
+                ref var timer = ref world.GetRef<Timer>(e);
                 if (timer.Finished && !timer.Repeat) continue;
 
                 timer.Elapsed += world.DeltaTime;

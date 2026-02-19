@@ -2,7 +2,7 @@ using System;
 
 namespace ECS
 {
-    public class Color
+    public struct Color
     {
         public float R, G, B, A;
 
@@ -19,18 +19,17 @@ namespace ECS
                 : 1f;
         }
 
-        public static Color Green { get { return new Color(0f, 1f, 0f); } }
-        public static Color Red { get { return new Color(1f, 0f, 0f); } }
-        public static Color Blue { get { return new Color(0f, 0f, 1f); } }
-        public static Color Yellow { get { return new Color(1f, 1f, 0f); } }
-        public static Color Cyan { get { return new Color(0f, 1f, 1f); } }
-        public static Color White { get { return new Color(1f, 1f, 1f); } }
+        public static readonly Color Green = new Color(0f, 1f, 0f);
+        public static readonly Color Red = new Color(1f, 0f, 0f);
+        public static readonly Color Blue = new Color(0f, 0f, 1f);
+        public static readonly Color Yellow = new Color(1f, 1f, 0f);
+        public static readonly Color Cyan = new Color(0f, 1f, 1f);
+        public static readonly Color White = new Color(1f, 1f, 1f);
     }
 
-    public class Vec3
+    public struct Vec3
     {
         public float X, Y, Z;
-        public Vec3() { X = 0; Y = 0; Z = 0; }
         public Vec3(float x, float y, float z) { X = x; Y = y; Z = z; }
     }
 
@@ -38,13 +37,20 @@ namespace ECS
     public enum ShapeType { Box = 0, Sphere = 1, Capsule = 2, Cylinder = 3, Plane = 4 }
     public enum CameraMode { ThirdPerson = 0, FirstPerson = 1 }
 
-    public class Transform
+    public struct Transform
     {
         public const double DegToRad = Math.PI / 180.0;
 
-        public Vec3 Position = new Vec3();
-        public Vec3 Rotation = new Vec3();
-        public Vec3 Scale = new Vec3(1f, 1f, 1f);
+        public Vec3 Position;
+        public Vec3 Rotation;
+        public Vec3 Scale;
+
+        public Transform()
+        {
+            Position = new Vec3();
+            Rotation = new Vec3();
+            Scale = new Vec3(1f, 1f, 1f);
+        }
 
         // Returns a column-major 4x4 matrix (matching GLM layout)
         // Order: Scale -> RotX -> RotY -> RotZ -> Translate
@@ -99,110 +105,210 @@ namespace ECS
         }
     }
 
-    public class Hierarchy
+    public struct Hierarchy
     {
-        public int Parent = -1;  // -1 = root (no parent)
+        public int Parent;
+
+        public Hierarchy()
+        {
+            Parent = -1;  // -1 = root (no parent)
+        }
     }
 
-    public class WorldTransform
+    public struct WorldTransform
     {
         public static readonly float[] Identity = new float[] {
             1,0,0,0,  0,1,0,0,  0,0,1,0,  0,0,0,1
         };
 
-        public float[] Matrix = new float[] {
-            1,0,0,0,  0,1,0,0,  0,0,1,0,  0,0,0,1
-        };
+        public float[] Matrix;
+
+        public WorldTransform()
+        {
+            Matrix = new float[] {
+                1,0,0,0,  0,1,0,0,  0,0,1,0,  0,0,0,1
+            };
+        }
     }
 
-    public class MeshComponent
+    public struct MeshComponent
     {
-        public int _MeshId = -1;
-        public int _RendererEntityId = -1;
+        public int _MeshId;
+        public int _RendererEntityId;
+
+        public MeshComponent()
+        {
+            _MeshId = -1;
+            _RendererEntityId = -1;
+        }
     }
 
-    public class Movable
+    public struct Movable
     {
-        public float Speed = 90f;
+        public float Speed;
+
+        public Movable()
+        {
+            Speed = 90f;
+        }
     }
 
-    public class MoveSpeedModifier
+    public struct MoveSpeedModifier
     {
-        public float Multiplier = 1f;
+        public float Multiplier;
+
+        public MoveSpeedModifier()
+        {
+            Multiplier = 1f;
+        }
     }
 
-    public class Light
+    public struct Light
     {
-        public LightType Type = LightType.Directional;
-        public Color LightColor = Color.White;
-        public float Intensity = 1f;
-        public Vec3 Direction = new Vec3(0f, -1f, 0f);
-        public float Radius = 10f;
-        public float InnerConeDeg = 12.5f, OuterConeDeg = 17.5f;
-        public bool CastShadow = false;
-        public int _LightIndex = -1;
+        public LightType Type;
+        public Color LightColor;
+        public float Intensity;
+        public Vec3 Direction;
+        public float Radius;
+        public float InnerConeDeg;
+        public float OuterConeDeg;
+        public bool CastShadow;
+        public int _LightIndex;
+
+        public Light()
+        {
+            Type = LightType.Directional;
+            LightColor = new Color(1f, 1f, 1f);
+            Intensity = 1f;
+            Direction = new Vec3(0f, -1f, 0f);
+            Radius = 10f;
+            InnerConeDeg = 12.5f;
+            OuterConeDeg = 17.5f;
+            CastShadow = false;
+            _LightIndex = -1;
+        }
     }
 
-    public class Timer
+    public struct Timer
     {
-        public float Duration = 1f;
-        public float Elapsed = 0f;
-        public bool Repeat = false;
-        public bool Finished = false;
-        public string Tag = "";
+        public float Duration;
+        public float Elapsed;
+        public bool Repeat;
+        public bool Finished;
+        public string Tag;
+
+        public Timer()
+        {
+            Duration = 1f;
+            Elapsed = 0f;
+            Repeat = false;
+            Finished = false;
+            Tag = "";
+        }
     }
 
-    public class Rigidbody
+    public struct Rigidbody
     {
-        public uint _BodyId = 0;
-        public bool _BodyCreated = false;
-        public JPH_MotionType MotionType = JPH_MotionType.Dynamic;
-        public float Friction = 0.5f;
-        public float Restitution = 0.3f;
-        public float LinearDamping = 0.05f;
-        public float AngularDamping = 0.05f;
-        public float GravityFactor = 1.0f;
-        public bool LockRotation = false;
+        public uint _BodyId;
+        public bool _BodyCreated;
+        public JPH_MotionType MotionType;
+        public float Friction;
+        public float Restitution;
+        public float LinearDamping;
+        public float AngularDamping;
+        public float GravityFactor;
+        public bool LockRotation;
+
+        public Rigidbody()
+        {
+            _BodyId = 0;
+            _BodyCreated = false;
+            MotionType = JPH_MotionType.Dynamic;
+            Friction = 0.5f;
+            Restitution = 0.3f;
+            LinearDamping = 0.05f;
+            AngularDamping = 0.05f;
+            GravityFactor = 1.0f;
+            LockRotation = false;
+        }
     }
 
-    public class Collider
+    public struct Collider
     {
-        public ShapeType Shape = ShapeType.Box;
+        public ShapeType Shape;
 
         // Box
-        public Vec3 BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f);
+        public Vec3 BoxHalfExtents;
         // Sphere
-        public float SphereRadius = 0.5f;
+        public float SphereRadius;
         // Capsule
-        public float CapsuleHalfHeight = 0.5f, CapsuleRadius = 0.3f;
+        public float CapsuleHalfHeight;
+        public float CapsuleRadius;
         // Cylinder
-        public float CylinderHalfHeight = 0.5f, CylinderRadius = 0.5f;
+        public float CylinderHalfHeight;
+        public float CylinderRadius;
         // Plane
-        public Vec3 PlaneNormal = new Vec3(0f, 1f, 0f);
-        public float PlaneDistance = 0f;
-        public float PlaneHalfExtent = 100f;
+        public Vec3 PlaneNormal;
+        public float PlaneDistance;
+        public float PlaneHalfExtent;
 
         // Debug wireframe color (default green)
-        public Color DebugColor = Color.Green;
+        public Color DebugColor;
+
+        public Collider()
+        {
+            Shape = ShapeType.Box;
+            BoxHalfExtents = new Vec3(0.5f, 0.5f, 0.5f);
+            SphereRadius = 0.5f;
+            CapsuleHalfHeight = 0.5f;
+            CapsuleRadius = 0.3f;
+            CylinderHalfHeight = 0.5f;
+            CylinderRadius = 0.5f;
+            PlaneNormal = new Vec3(0f, 1f, 0f);
+            PlaneDistance = 0f;
+            PlaneHalfExtent = 100f;
+            DebugColor = Color.Green;
+        }
     }
 
-    public class Camera
+    public struct Camera
     {
-        public Vec3 Offset = new Vec3(0f, 0f, 3f);
-        public float Yaw = 0f;
-        public float Pitch = 0f;
-        public float Fov = 45f;
-        public float LookSpeed = 90f;
-        public float MouseSensitivity = 0.15f;
-        public double _LastMouseX = 0.0, _LastMouseY = 0.0;
-        public bool _MouseInitialized = false;
-        public bool _WasEscPressed = false;
+        public Vec3 Offset;
+        public float Yaw;
+        public float Pitch;
+        public float Fov;
+        public float LookSpeed;
+        public float MouseSensitivity;
+        public double _LastMouseX;
+        public double _LastMouseY;
+        public bool _MouseInitialized;
+        public bool _WasEscPressed;
 
-        public CameraMode Mode = CameraMode.ThirdPerson;
-        public float EyeHeight = 0.8f;
-        public bool _WasModeTogglePressed = false;
-        public float MinDistance = 1f;
-        public float MaxDistance = 20f;
-        public float ZoomSpeed = 2f;
+        public CameraMode Mode;
+        public float EyeHeight;
+        public bool _WasModeTogglePressed;
+        public float MinDistance;
+        public float MaxDistance;
+        public float ZoomSpeed;
+
+        public Camera()
+        {
+            Offset = new Vec3(0f, 0f, 3f);
+            Yaw = 0f;
+            Pitch = 0f;
+            Fov = 45f;
+            LookSpeed = 90f;
+            MouseSensitivity = 0.15f;
+            _LastMouseX = 0.0;
+            _LastMouseY = 0.0;
+            _MouseInitialized = false;
+            _WasEscPressed = false;
+            Mode = CameraMode.ThirdPerson;
+            EyeHeight = 0.8f;
+            _WasModeTogglePressed = false;
+            MinDistance = 1f;
+            MaxDistance = 20f;
+            ZoomSpeed = 2f;
+        }
     }
 }

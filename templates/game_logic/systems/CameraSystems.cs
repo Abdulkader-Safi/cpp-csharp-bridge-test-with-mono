@@ -166,7 +166,7 @@ namespace ECS
                     List<int> camEntities = world.Query(typeof(Camera));
                     foreach (int e in camEntities)
                     {
-                        var cam = world.GetComponent<Camera>(e);
+                        ref var cam = ref world.GetRef<Camera>(e);
                         cam._MouseInitialized = false;
                     }
                     NativeBridge.ResetScrollOffset();
@@ -183,7 +183,7 @@ namespace ECS
             List<int> cameraEntities = world.Query(typeof(Camera));
             foreach (int e in cameraEntities)
             {
-                var cam = world.GetComponent<Camera>(e);
+                ref var cam = ref world.GetRef<Camera>(e);
                 if (escPressed && !cam._WasEscPressed)
                 {
                     bool locked = NativeBridge.IsCursorLocked();
@@ -278,8 +278,8 @@ namespace ECS
             List<int> entities = world.Query(typeof(Camera), typeof(Transform));
             foreach (int e in entities)
             {
-                var cam = world.GetComponent<Camera>(e);
-                var tr = world.GetComponent<Transform>(e);
+                ref var cam = ref world.GetRef<Camera>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
 
                 // ESC toggle cursor lock (edge-detected)
                 bool escPressed = NativeBridge.IsKeyPressed(NativeBridge.KEY_ESCAPE);

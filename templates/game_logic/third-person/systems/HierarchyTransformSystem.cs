@@ -9,50 +9,58 @@ namespace ECS
             List<int> entities = world.Query(typeof(Transform));
             foreach (int e in entities)
             {
-                var tr = world.GetComponent<Transform>(e);
-                var hier = world.GetComponent<Hierarchy>(e);
+                ref var tr = ref world.GetRef<Transform>(e);
+                bool hasHier = world.HasComponent<Hierarchy>(e);
 
                 float[] localMatrix = tr.ToMatrix();
 
-                if (hier != null && hier.Parent >= 0 && world.IsAlive(hier.Parent))
+                if (hasHier)
                 {
-                    // Walk parent chain to get parent's world transform
-                    float[] parentWorld = GetWorldMatrix(world, hier.Parent);
-                    float[] worldMatrix = Transform.MultiplyMatrices(parentWorld, localMatrix);
+                    ref var hier = ref world.GetRef<Hierarchy>(e);
+                    if (hier.Parent >= 0 && world.IsAlive(hier.Parent))
+                    {
+                        // Walk parent chain to get parent's world transform
+                        float[] parentWorld = GetWorldMatrix(world, hier.Parent);
+                        float[] worldMatrix = Transform.MultiplyMatrices(parentWorld, localMatrix);
 
-                    var wt = world.GetComponent<WorldTransform>(e);
-                    if (wt == null)
-                    {
-                        wt = new WorldTransform();
-                        world.AddComponent(e, wt);
+                        if (world.HasComponent<WorldTransform>(e))
+                        {
+                            ref var wt = ref world.GetRef<WorldTransform>(e);
+                            wt.Matrix = worldMatrix;
+                        }
+                        else
+                        {
+                            world.AddComponent(e, new WorldTransform { Matrix = worldMatrix });
+                        }
+                        continue;
                     }
-                    wt.Matrix = worldMatrix;
                 }
-                else
+
+                // Root entity — world transform is local transform
+                if (world.HasComponent<WorldTransform>(e))
                 {
-                    // Root entity — world transform is local transform
-                    var wt = world.GetComponent<WorldTransform>(e);
-                    if (wt != null)
-                    {
-                        wt.Matrix = localMatrix;
-                    }
+                    ref var wt = ref world.GetRef<WorldTransform>(e);
+                    wt.Matrix = localMatrix;
                 }
             }
         }
 
         private static float[] GetWorldMatrix(World world, int entity)
         {
-            var tr = world.GetComponent<Transform>(entity);
-            if (tr == null)
+            if (!world.HasComponent<Transform>(entity))
                 return (float[])WorldTransform.Identity.Clone();
 
+            ref var tr = ref world.GetRef<Transform>(entity);
             float[] localMatrix = tr.ToMatrix();
-            var hier = world.GetComponent<Hierarchy>(entity);
 
-            if (hier != null && hier.Parent >= 0 && world.IsAlive(hier.Parent))
+            if (world.HasComponent<Hierarchy>(entity))
             {
-                float[] parentWorld = GetWorldMatrix(world, hier.Parent);
-                return Transform.MultiplyMatrices(parentWorld, localMatrix);
+                ref var hier = ref world.GetRef<Hierarchy>(entity);
+                if (hier.Parent >= 0 && world.IsAlive(hier.Parent))
+                {
+                    float[] parentWorld = GetWorldMatrix(world, hier.Parent);
+                    return Transform.MultiplyMatrices(parentWorld, localMatrix);
+                }
             }
 
             return localMatrix;

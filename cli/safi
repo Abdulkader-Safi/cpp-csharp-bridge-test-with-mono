@@ -15,8 +15,7 @@ cyan()   { printf '\033[0;36m%s\033[0m\n' "$*"; }
 die() { red "Error: $*" >&2; exit 1; }
 
 check_deps() {
-    command -v mono  >/dev/null 2>&1 || die "mono not found. Install Mono: brew install mono"
-    command -v mcs   >/dev/null 2>&1 || die "mcs not found. Install Mono: brew install mono"
+    command -v dotnet >/dev/null 2>&1 || die "dotnet not found. Install .NET SDK: https://dotnet.microsoft.com/download"
 }
 
 check_engine() {
@@ -44,6 +43,7 @@ setup_symlinks() {
 
     # Engine libraries
     ln -sf "$SAFI_HOME/lib/Engine.dll"          build/Engine.dll
+    ln -sf "$SAFI_HOME/lib/Arch.dll"            build/Arch.dll
     ln -sf "$SAFI_HOME/lib/librenderer.dylib"   build/librenderer.dylib
     ln -sf "$SAFI_HOME/lib/libjoltc.dylib"      build/libjoltc.dylib
 
@@ -88,12 +88,9 @@ cmd_install() {
     make "build/librenderer.dylib"
     make "build/libjoltc.dylib"
 
-    # Build Engine.dll (library only — no Viewer, no game logic)
-    local engine_cs="managed/core/World.cs managed/core/Components.cs \
-        managed/rendering/NativeBridge.cs managed/core/FreeCameraState.cs \
-        managed/physics/PhysicsBridge.cs managed/physics/PhysicsWorld.cs"
+    # Build Engine.dll via dotnet
     mkdir -p build
-    mcs -target:library -out:build/Engine.dll $engine_cs
+    dotnet build managed/SaFiEngine.csproj -c Release -o build/install_tmp
 
     cyan "Installing to $SAFI_HOME..."
     rm -rf "$SAFI_HOME"
@@ -103,13 +100,14 @@ cmd_install() {
     cp "cli/safi" "$SAFI_HOME/bin/safi"
     chmod +x "$SAFI_HOME/bin/safi"
 
-    # Engine libraries
-    cp build/Engine.dll          "$SAFI_HOME/lib/"
-    cp build/librenderer.dylib   "$SAFI_HOME/lib/"
-    cp build/libjoltc.dylib      "$SAFI_HOME/lib/"
+    # Engine libraries (managed + native)
+    cp build/install_tmp/SaFiEngine.dll  "$SAFI_HOME/lib/Engine.dll"
+    cp build/install_tmp/Arch.dll        "$SAFI_HOME/lib/Arch.dll"
+    cp build/librenderer.dylib           "$SAFI_HOME/lib/"
+    cp build/libjoltc.dylib              "$SAFI_HOME/lib/"
 
     # Shaders
-    cp build/shaders/*.spv       "$SAFI_HOME/shaders/"
+    cp build/shaders/*.spv               "$SAFI_HOME/shaders/"
 
     # Font
     if [ -f "assets/fonts/RobotoMono-Regular.ttf" ]; then
@@ -125,6 +123,8 @@ cmd_install() {
 
     # Version marker
     echo "$SAFI_VERSION" > "$SAFI_HOME/version"
+
+    rm -rf build/install_tmp
 
     # Expose `safi` on PATH. Prefer /usr/local/bin, fallback to ~/.local/bin.
     local cli_path=""
@@ -243,6 +243,8 @@ EOF
     # .gitignore
     cat > "$name/.gitignore" <<'EOF'
 build/
+bin/
+obj/
 *.exe
 *.dll
 *.dylib
@@ -250,7 +252,7 @@ build/
 assets/fonts/
 EOF
 
-    # GameLogic.csproj for IDE IntelliSense
+    # GameLogic.csproj for building and IDE IntelliSense
     cat > "$name/GameLogic.csproj" <<'EOF'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -262,6 +264,33 @@ EOF
     <Reference Include="Engine">
       <HintPath>build/Engine.dll</HintPath>
     </Reference>
+    <Reference Include="Arch">
+      <HintPath>build/Arch.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
+EOF
+
+    # Viewer.csproj for running the game
+    cat > "$name/Viewer.csproj" <<'EOF'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ECS</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="build/Viewer.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Engine">
+      <HintPath>build/Engine.dll</HintPath>
+    </Reference>
+    <Reference Include="Arch">
+      <HintPath>build/Arch.dll</HintPath>
+    </Reference>
+    <ProjectReference Include="GameLogic.csproj" />
   </ItemGroup>
 </Project>
 EOF
@@ -286,17 +315,17 @@ cmd_run() {
     sources=$(collect_sources)
     [ -n "$sources" ] || die "No .cs files found in game_logic/"
 
+    # Copy Viewer.cs template into build for compilation
+    cp "$SAFI_HOME/templates/Viewer.cs" build/Viewer.cs
+
     cyan "Compiling..."
-    mcs -out:build/Game.exe \
-        "$SAFI_HOME/templates/Viewer.cs" \
-        $sources \
-        -r:build/Engine.dll \
+    dotnet build Viewer.csproj -c Release \
     || die "Compilation failed"
 
     cyan "Running..."
     DYLD_LIBRARY_PATH="build:/opt/homebrew/lib" \
     VK_ICD_FILENAMES="$VK_ICD" \
-        mono build/Game.exe
+        dotnet run --project Viewer.csproj -c Release --no-build
 }
 
 cmd_dev() {
@@ -311,29 +340,18 @@ cmd_dev() {
     sources=$(collect_sources)
     [ -n "$sources" ] || die "No .cs files found in game_logic/"
 
+    # Copy Viewer.cs and HotReload.cs templates into build
+    cp "$SAFI_HOME/templates/Viewer.cs" build/Viewer.cs
+    cp "$SAFI_HOME/templates/HotReload.cs" build/HotReload.cs
+
     cyan "Compiling (dev mode)..."
-
-    # GameLogic.dll
-    mcs -target:library \
-        -r:build/Engine.dll \
-        -out:build/GameLogic.dll \
-        $sources \
-    || die "GameLogic compilation failed"
-
-    # ViewerDev.exe
-    mcs -define:HOT_RELOAD \
-        -r:build/Engine.dll \
-        -r:build/GameLogic.dll \
-        -out:build/ViewerDev.exe \
-        "$SAFI_HOME/templates/Viewer.cs" \
-        "$SAFI_HOME/templates/HotReload.cs" \
-    || die "ViewerDev compilation failed"
+    dotnet build Viewer.csproj -c Release \
+    || die "Compilation failed"
 
     cyan "Running (hot reload active)..."
     DYLD_LIBRARY_PATH="build:/opt/homebrew/lib" \
     VK_ICD_FILENAMES="$VK_ICD" \
-    MONO_PATH=build \
-        mono build/ViewerDev.exe
+        dotnet run --project Viewer.csproj -c Release --no-build -- --hot-reload
 }
 
 cmd_build() {
@@ -348,16 +366,16 @@ cmd_build() {
     sources=$(collect_sources)
     [ -n "$sources" ] || die "No .cs files found in game_logic/"
 
+    # Copy Viewer.cs template into build for compilation
+    cp "$SAFI_HOME/templates/Viewer.cs" build/Viewer.cs
+
     # Get project name from .safi
     local app_name
     app_name=$(grep '^project_name=' .safi | cut -d= -f2)
     [ -n "$app_name" ] || app_name="Game"
 
     cyan "Compiling..."
-    mcs -out:build/Game.exe \
-        "$SAFI_HOME/templates/Viewer.cs" \
-        $sources \
-        -r:build/Engine.dll \
+    dotnet build Viewer.csproj -c Release \
     || die "Compilation failed"
 
     cyan "Building app bundle..."
@@ -370,8 +388,9 @@ cmd_build() {
     rm -rf "$app_bundle"
     mkdir -p "$app_macos" "$app_resources/build/shaders" "$app_resources/assets/fonts"
 
-    cp build/Game.exe              "$app_resources/"
-    cp build/Engine.dll            "$app_resources/"
+    # Copy dotnet publish output
+    dotnet publish Viewer.csproj -c Release -o "$app_resources/publish"
+
     cp build/librenderer.dylib     "$app_resources/"
     cp build/libjoltc.dylib        "$app_resources/"
     cp build/shaders/*.spv         "$app_resources/build/shaders/"
@@ -387,7 +406,7 @@ DIR="\$(cd "\$(dirname "\$0")/../Resources" && pwd)"
 export DYLD_LIBRARY_PATH="\$DIR:/opt/homebrew/lib"
 export VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json
 cd "\$DIR"
-exec /opt/homebrew/bin/mono "\$DIR/Game.exe" "\$@"
+exec dotnet "\$DIR/publish/Viewer.dll" "\$@"
 LAUNCHER
     chmod +x "$app_macos/$app_name"
 
@@ -415,7 +434,8 @@ PLIST
 }
 
 cmd_clean() {
-    rm -rf build
+    rm -rf build bin obj
+    dotnet clean Viewer.csproj -c Release 2>/dev/null || true
     green "Cleaned build/"
 }
 

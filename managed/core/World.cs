@@ -1,64 +1,70 @@
 using System;
 using System.Collections.Generic;
+using Arch.Core;
+using Arch.Core.Extensions;
 
 namespace ECS
 {
     public class World
     {
-        private int nextEntityId_ = 0;
-        private readonly HashSet<int> aliveEntities_ = new HashSet<int>();
-        private readonly Dictionary<string, Dictionary<int, object>> components_ = new Dictionary<string, Dictionary<int, object>>();
+        private Arch.Core.World archWorld_;
+        private readonly Dictionary<int, Entity> idToEntity_ = new Dictionary<int, Entity>();
         private readonly List<IGameSystem> systems_ = new List<IGameSystem>();
 
         // Time tracking (computed on native side via glfwGetTime)
         public float DeltaTime { get; private set; } = 0.016f;
         public float TotalTime { get; private set; } = 0f;
 
+        public World()
+        {
+            archWorld_ = Arch.Core.World.Create();
+        }
+
         public int Spawn()
         {
-            int id = nextEntityId_++;
-            aliveEntities_.Add(id);
-            return id;
+            var entity = archWorld_.Create();
+            idToEntity_[entity.Id] = entity;
+            return entity.Id;
         }
 
-        public bool IsAlive(int entity)
+        public bool IsAlive(int entityId)
         {
-            return aliveEntities_.Contains(entity);
+            return idToEntity_.TryGetValue(entityId, out var entity) && archWorld_.IsAlive(entity);
         }
 
-        public void Despawn(int entity)
+        public void Despawn(int entityId)
         {
-            if (!aliveEntities_.Contains(entity)) return;
+            if (!idToEntity_.TryGetValue(entityId, out var entity)) return;
+            if (!archWorld_.IsAlive(entity)) { idToEntity_.Remove(entityId); return; }
 
             // Clean up physics body if this entity has one
-            PhysicsWorld.Instance.RemoveBody(entity);
+            PhysicsWorld.Instance.RemoveBody(entityId);
 
             // Clean up native renderer entity if this entity has a mesh
-            var mc = GetComponent<MeshComponent>(entity);
-            if (mc != null && mc._RendererEntityId >= 0)
+            if (archWorld_.Has<MeshComponent>(entity))
             {
-                NativeBridge.RemoveEntity(mc._RendererEntityId);
-                mc._RendererEntityId = -1;
+                ref var mc = ref archWorld_.Get<MeshComponent>(entity);
+                if (mc._RendererEntityId >= 0)
+                {
+                    NativeBridge.RemoveEntity(mc._RendererEntityId);
+                    mc._RendererEntityId = -1;
+                }
             }
 
             // Cascade-delete children
             var children = new List<int>();
-            Dictionary<int, object> hierarchyStore;
-            if (components_.TryGetValue(typeof(Hierarchy).FullName, out hierarchyStore))
+            foreach (var kvp in idToEntity_)
             {
-                foreach (var kvp in hierarchyStore)
-                {
-                    var h = (Hierarchy)kvp.Value;
-                    if (h.Parent == entity)
-                        children.Add(kvp.Key);
-                }
+                if (kvp.Key == entityId) continue;
+                if (!archWorld_.IsAlive(kvp.Value)) continue;
+                if (!archWorld_.Has<Hierarchy>(kvp.Value)) continue;
+                ref var h = ref archWorld_.Get<Hierarchy>(kvp.Value);
+                if (h.Parent == entityId)
+                    children.Add(kvp.Key);
             }
 
-            aliveEntities_.Remove(entity);
-            foreach (var store in components_.Values)
-            {
-                store.Remove(entity);
-            }
+            archWorld_.Destroy(entity);
+            idToEntity_.Remove(entityId);
 
             // Recursively despawn children
             foreach (int child in children)
@@ -69,93 +75,88 @@ namespace ECS
 
         public int SpawnMeshEntity(int meshId, Transform transform)
         {
-            int entity = Spawn();
-            AddComponent(entity, transform);
             var mc = new MeshComponent
             {
                 _MeshId = meshId,
                 _RendererEntityId = NativeBridge.CreateEntity(meshId)
             };
-            AddComponent(entity, mc);
-            return entity;
-        }
-
-        public void AddComponent<T>(int entity, T component) where T : class
-        {
-            string key = typeof(T).FullName;
-            Dictionary<int, object> store;
-            if (!components_.TryGetValue(key, out store))
-            {
-                store = new Dictionary<int, object>();
-                components_[key] = store;
-            }
-            store[entity] = component;
-        }
-
-        public void AddComponent(int entity, object component)
-        {
-            string key = component.GetType().FullName;
-            Dictionary<int, object> store;
-            if (!components_.TryGetValue(key, out store))
-            {
-                store = new Dictionary<int, object>();
-                components_[key] = store;
-            }
-            store[entity] = component;
+            var entity = archWorld_.Create(transform, mc);
+            idToEntity_[entity.Id] = entity;
+            return entity.Id;
         }
 
         public int Spawn(params object[] components)
         {
-            int id = Spawn();
+            var entity = archWorld_.Create();
+            idToEntity_[entity.Id] = entity;
             foreach (object c in components)
-                AddComponent(id, c);
-            return id;
+                AddComponentBoxed(entity, c);
+            return entity.Id;
         }
 
-        public T GetComponent<T>(int entity) where T : class
+        public void AddComponent<T>(int entityId, T component)
         {
-            string key = typeof(T).FullName;
-            Dictionary<int, object> store;
-            object value;
-            if (components_.TryGetValue(key, out store) && store.TryGetValue(entity, out value))
-                return (T)value;
-            return null;
+            if (!idToEntity_.TryGetValue(entityId, out var entity)) return;
+            if (archWorld_.Has<T>(entity))
+                archWorld_.Set(entity, component);
+            else
+                archWorld_.Add(entity, component);
         }
 
-        public bool HasComponent<T>(int entity) where T : class
+        /// <summary>
+        /// Returns a mutable reference to a component. Entity must have the component.
+        /// </summary>
+        public ref T GetRef<T>(int entityId)
         {
-            string key = typeof(T).FullName;
-            Dictionary<int, object> store;
-            return components_.TryGetValue(key, out store) && store.ContainsKey(entity);
+            var entity = idToEntity_[entityId];
+            return ref archWorld_.Get<T>(entity);
+        }
+
+        /// <summary>
+        /// Tries to get a ref to a component. Returns true if entity has it.
+        /// </summary>
+        public bool TryGetRef<T>(int entityId, out bool exists)
+        {
+            exists = HasComponent<T>(entityId);
+            return exists;
+        }
+
+        public bool HasComponent<T>(int entityId)
+        {
+            if (!idToEntity_.TryGetValue(entityId, out var entity)) return false;
+            if (!archWorld_.IsAlive(entity)) return false;
+            return archWorld_.Has<T>(entity);
         }
 
         public List<int> Query(params Type[] types)
         {
-            // Pre-resolve component stores to avoid repeated dictionary lookups per entity
-            var stores = new Dictionary<int, object>[types.Length];
-            for (int i = 0; i < types.Length; i++)
-            {
-                Dictionary<int, object> store;
-                if (!components_.TryGetValue(types[i].FullName, out store))
-                    return new List<int>();
-                stores[i] = store;
-            }
-
             var result = new List<int>();
-            foreach (int entity in aliveEntities_)
+            foreach (var kvp in idToEntity_)
             {
+                if (!archWorld_.IsAlive(kvp.Value)) continue;
                 bool hasAll = true;
-                for (int i = 0; i < stores.Length; i++)
+                for (int i = 0; i < types.Length; i++)
                 {
-                    if (!stores[i].ContainsKey(entity))
+                    if (!HasComponentByType(kvp.Value, types[i]))
                     {
                         hasAll = false;
                         break;
                     }
                 }
-                if (hasAll) result.Add(entity);
+                if (hasAll) result.Add(kvp.Key);
             }
             return result;
+        }
+
+        private bool HasComponentByType(Entity entity, Type type)
+        {
+            // Implicit conversion from Type to ComponentType
+            return archWorld_.Has(entity, (Arch.Core.ComponentType)type);
+        }
+
+        private void AddComponentBoxed(Entity entity, object component)
+        {
+            archWorld_.Add(entity, component);
         }
 
         public void AddSystem(Action<World> system)
@@ -196,15 +197,22 @@ namespace ECS
             // Remove all physics bodies before despawning entities
             PhysicsWorld.Instance.RemoveAllBodies();
 
-            // Despawn all entities (cleans up native renderer entities via MeshComponent)
-            var ids = new List<int>(aliveEntities_);
-            foreach (int id in ids)
+            // Clean up native renderer entities
+            foreach (var kvp in idToEntity_)
             {
-                Despawn(id);
+                if (!archWorld_.IsAlive(kvp.Value)) continue;
+                if (archWorld_.Has<MeshComponent>(kvp.Value))
+                {
+                    ref var mc = ref archWorld_.Get<MeshComponent>(kvp.Value);
+                    if (mc._RendererEntityId >= 0)
+                        NativeBridge.RemoveEntity(mc._RendererEntityId);
+                }
             }
 
-            // Clear all component stores and systems
-            components_.Clear();
+            // Destroy and recreate the Arch world
+            Arch.Core.World.Destroy(archWorld_);
+            archWorld_ = Arch.Core.World.Create();
+            idToEntity_.Clear();
             systems_.Clear();
 
             // Clear all debug wireframe entities on the native side
@@ -213,8 +221,6 @@ namespace ECS
             // Clear all 8 light slots on the native side
             for (int i = 0; i < 8; i++)
                 NativeBridge.ClearLight(i);
-
-            nextEntityId_ = 0;
         }
 
         public int ReloadSystems(Dictionary<string, Action<World>> newMethods)

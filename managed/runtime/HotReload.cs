@@ -3,16 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Threading;
-#if NETCOREAPP
 using System.Runtime.Loader;
-#endif
+using System.Threading;
 
 namespace ECS
 {
     public static class HotReload
     {
-#if NETCOREAPP
         private sealed class GameLogicLoadContext : AssemblyLoadContext
         {
             private readonly string baseDir_;
@@ -41,22 +38,22 @@ namespace ECS
                 return null;
             }
         }
-#endif
 
         private static FileSystemWatcher watcher_;
         private static volatile bool reloadRequested_;
         private static System.Threading.Timer debounceTimer_;
         private static int version_;
-#if NETCOREAPP
         private static GameLogicLoadContext currentLoadContext_;
-#endif
 
         private static readonly string GameLogicDir =
             Path.GetFullPath("game_logic");
         private static readonly string BuildDir =
             Path.GetFullPath("build");
 
-#if NETCOREAPP
+        // Path to the GameLogic .csproj (used for dotnet build)
+        private static readonly string GameLogicCsproj =
+            Path.GetFullPath(Path.Combine("game_logic", "GameLogic.csproj"));
+
         private static void UnloadContext(GameLogicLoadContext context)
         {
             if (context == null) return;
@@ -77,14 +74,6 @@ namespace ECS
                 Console.WriteLine("[HotReload] Warning: previous reload context is still alive");
                 Console.ResetColor();
             }
-        }
-#endif
-
-        private static string QuoteArg(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-                return "\"\"";
-            return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         }
 
         public static void Start()
@@ -117,19 +106,7 @@ namespace ECS
             reloadRequested_ = false;
 
             version_++;
-            string dllName = "GameLogic_v" + version_ + ".dll";
-            string dllPath = Path.Combine(BuildDir, dllName);
-            string engineDll = Path.Combine(BuildDir, "Engine.dll");
-
-            // Auto-discover all .cs files in game_logic/
-            string[] sources = Directory.GetFiles(GameLogicDir, "*.cs", SearchOption.AllDirectories);
-            if (sources.Length == 0)
-            {
-                Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine("[HotReload] No C# source files found to compile");
-                Console.ResetColor();
-                return;
-            }
+            string outputDir = Path.Combine(BuildDir, "hotreload_v" + version_);
 
             Console.ForegroundColor = ConsoleColor.Yellow;
             Console.WriteLine("[HotReload] Recompiling v" + version_ + "...");
@@ -137,18 +114,13 @@ namespace ECS
 
             var psi = new ProcessStartInfo
             {
-                FileName = "mcs",
-                Arguments = string.Empty,
+                FileName = "dotnet",
+                Arguments = "build \"" + GameLogicCsproj + "\" -c Release -o \"" + outputDir + "\" --no-restore",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
-            string args = "-target:library -r:" + QuoteArg(engineDll) +
-                          " -out:" + QuoteArg(dllPath);
-            for (int i = 0; i < sources.Length; i++)
-                args += " " + QuoteArg(sources[i]);
-            psi.Arguments = args;
 
             string stdout, stderr;
             int exitCode;
@@ -167,7 +139,7 @@ namespace ECS
             catch (Exception ex)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine("[HotReload] Failed to run mcs: " + ex.Message);
+                Console.WriteLine("[HotReload] Failed to run dotnet build: " + ex.Message);
                 Console.ResetColor();
                 return;
             }
@@ -184,28 +156,29 @@ namespace ECS
                 return;
             }
 
-            // Load new assembly
-#if NETCOREAPP
+            string dllPath = Path.Combine(outputDir, "GameLogic.dll");
+            if (!File.Exists(dllPath))
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("[HotReload] GameLogic.dll not found at " + dllPath);
+                Console.ResetColor();
+                return;
+            }
+
+            // Load new assembly via collectible context
             GameLogicLoadContext newLoadContext = null;
-#endif
             Assembly asm;
             try
             {
-#if NETCOREAPP
-                newLoadContext = new GameLogicLoadContext(BuildDir);
+                newLoadContext = new GameLogicLoadContext(outputDir);
                 asm = newLoadContext.LoadFromAssemblyPath(dllPath);
-#else
-                asm = Assembly.LoadFrom(dllPath);
-#endif
             }
             catch (Exception ex)
             {
                 Console.ForegroundColor = ConsoleColor.Red;
                 Console.WriteLine("[HotReload] Load FAILED: " + ex.Message);
                 Console.ResetColor();
-#if NETCOREAPP
                 UnloadContext(newLoadContext);
-#endif
                 return;
             }
 
@@ -216,9 +189,7 @@ namespace ECS
                 Console.ForegroundColor = ConsoleColor.Red;
                 Console.WriteLine("[HotReload] ECS.Systems type not found in assembly");
                 Console.ResetColor();
-#if NETCOREAPP
                 UnloadContext(newLoadContext);
-#endif
                 return;
             }
 
@@ -268,11 +239,9 @@ namespace ECS
                                       swapped + " systems reloaded");
                 }
 
-#if NETCOREAPP
                 GameLogicLoadContext previousLoadContext = currentLoadContext_;
                 currentLoadContext_ = newLoadContext;
                 UnloadContext(previousLoadContext);
-#endif
             }
             catch (Exception ex)
             {
@@ -284,9 +253,7 @@ namespace ECS
                 Console.ForegroundColor = ConsoleColor.Red;
                 Console.WriteLine("[HotReload] Apply FAILED: " + root.Message);
                 Console.ResetColor();
-#if NETCOREAPP
                 UnloadContext(newLoadContext);
-#endif
                 return;
             }
             Console.ResetColor();
@@ -305,14 +272,12 @@ namespace ECS
                 debounceTimer_.Dispose();
                 debounceTimer_ = null;
             }
-#if NETCOREAPP
             if (currentLoadContext_ != null)
             {
                 var oldContext = currentLoadContext_;
                 currentLoadContext_ = null;
                 UnloadContext(oldContext);
             }
-#endif
         }
     }
 }
