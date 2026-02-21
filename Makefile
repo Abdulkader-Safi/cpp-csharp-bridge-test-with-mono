@@ -51,7 +51,7 @@ $(SHADOW_PT_VERT_SPV): native/shaders/shadow_point.vert | $(SHADER_DIR)
 $(SHADOW_PT_FRAG_SPV): native/shaders/shadow_point.frag | $(SHADER_DIR)
 	glslc $< -o $@
 
-$(VIEWER_DYLIB): native/renderer/renderer.cpp native/renderer/vulkan_init.cpp native/renderer/vulkan_util.cpp native/scene/mesh.cpp native/scene/entity.cpp native/scene/material.cpp native/ui/ui.cpp native/bridge.cpp native/renderer.h native/CMakeLists.txt
+$(VIEWER_DYLIB): native/renderer/renderer.cpp native/renderer/vulkan_init.cpp native/renderer/vulkan_util.cpp native/scene/mesh.cpp native/scene/entity.cpp native/scene/material.cpp native/scene/animation.cpp native/ui/ui.cpp native/bridge.cpp native/renderer.h native/CMakeLists.txt
 	cmake -S native -B $(NATIVE_BUILD) -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 	cmake --build $(NATIVE_BUILD)
 	@ln -sf $(NATIVE_BUILD)/compile_commands.json compile_commands.json

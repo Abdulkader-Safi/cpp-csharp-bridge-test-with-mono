@@ -135,11 +135,13 @@ namespace ECS
     {
         public int _MeshId;
         public int _RendererEntityId;
+        public Vec3 RenderOffset;
 
         public MeshComponent()
         {
             _MeshId = -1;
             _RendererEntityId = -1;
+            RenderOffset = new Vec3(0f, 0f, 0f);
         }
     }
 
@@ -268,6 +270,30 @@ namespace ECS
             PlaneDistance = 0f;
             PlaneHalfExtent = 100f;
             DebugColor = Color.Green;
+        }
+    }
+
+    public struct Animator
+    {
+        public int _AnimHandle;    // opaque C++ handle (-1 = not yet created)
+        public float Speed;
+        public bool Loop;
+        public bool Playing;
+        public string ClipName;    // initial clip to play (set before first frame)
+        public string IdleClip;
+        public string MoveClip;
+        public string _CurrentClipName; // tracks what C++ is playing (internal)
+
+        public Animator()
+        {
+            _AnimHandle = -1;
+            Speed = 1f;
+            Loop = true;
+            Playing = true;
+            ClipName = "";
+            IdleClip = "";
+            MoveClip = "";
+            _CurrentClipName = "";
         }
     }
 

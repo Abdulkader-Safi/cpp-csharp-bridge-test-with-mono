@@ -388,9 +388,16 @@ void VulkanRenderer::createDescriptorSetLayout() {
   pointShadowMapBinding.descriptorCount = MAX_POINT_SHADOW_LIGHTS;
   pointShadowMapBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
-  std::array<VkDescriptorSetLayoutBinding, 6> bindings = {
+  VkDescriptorSetLayoutBinding boneSSBOBinding{};
+  boneSSBOBinding.binding = 6;
+  boneSSBOBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+  boneSSBOBinding.descriptorCount = 1;
+  boneSSBOBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+
+  std::array<VkDescriptorSetLayoutBinding, 7> bindings = {
       uboBinding,       lightBinding,          shadowUboBinding,
-      shadowMapBinding, pointShadowUboBinding, pointShadowMapBinding};
+      shadowMapBinding, pointShadowUboBinding, pointShadowMapBinding,
+      boneSSBOBinding};
 
   VkDescriptorSetLayoutCreateInfo layoutInfo{};
   layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -639,13 +646,15 @@ void VulkanRenderer::createUniformBuffers() {
 // ---------------------------------------------------------------------------
 
 void VulkanRenderer::createDescriptorPool() {
-  std::array<VkDescriptorPoolSize, 2> poolSizes{};
+  std::array<VkDescriptorPoolSize, 3> poolSizes{};
   poolSizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
   poolSizes[0].descriptorCount = static_cast<uint32_t>(
       MAX_FRAMES_IN_FLIGHT * 4); // camera + light + shadow + point shadow UBO
   poolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
   poolSizes[1].descriptorCount = static_cast<uint32_t>(
       MAX_FRAMES_IN_FLIGHT * (MAX_SHADOW_LIGHTS + MAX_POINT_SHADOW_LIGHTS));
+  poolSizes[2].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+  poolSizes[2].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
   VkDescriptorPoolCreateInfo poolInfo{};
   poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -695,7 +704,12 @@ void VulkanRenderer::createDescriptorSets() {
           VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
     }
 
-    std::array<VkWriteDescriptorSet, 6> writes{};
+    VkDescriptorBufferInfo boneSSBOInfo{};
+    boneSSBOInfo.buffer = boneSSBOs_[i];
+    boneSSBOInfo.offset = 0;
+    boneSSBOInfo.range = sizeof(glm::mat4) * MAX_SKINNED_ENTITIES * MAX_BONES;
+
+    std::array<VkWriteDescriptorSet, 7> writes{};
 
     writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     writes[0].dstSet = descriptorSets_[i];
@@ -757,6 +771,14 @@ void VulkanRenderer::createDescriptorSets() {
     writes[5].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     writes[5].descriptorCount = MAX_POINT_SHADOW_LIGHTS;
     writes[5].pImageInfo = cubeImageInfos.data();
+
+    writes[6].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    writes[6].dstSet = descriptorSets_[i];
+    writes[6].dstBinding = 6;
+    writes[6].dstArrayElement = 0;
+    writes[6].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    writes[6].descriptorCount = 1;
+    writes[6].pBufferInfo = &boneSSBOInfo;
 
     vkUpdateDescriptorSets(device_, static_cast<uint32_t>(writes.size()),
                            writes.data(), 0, nullptr);
@@ -980,7 +1002,8 @@ void VulkanRenderer::createShadowPipeline() {
 
   VkPipelineLayoutCreateInfo layoutInfo{};
   layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-  layoutInfo.setLayoutCount = 0;
+  layoutInfo.setLayoutCount = 1;
+  layoutInfo.pSetLayouts = &descriptorSetLayout_;
   layoutInfo.pushConstantRangeCount = 1;
   layoutInfo.pPushConstantRanges = &pushRange;
 
@@ -1269,13 +1292,14 @@ void VulkanRenderer::createPointShadowPipeline() {
   pushRange.offset = 0;
   pushRange.size = sizeof(PointShadowPushConstants);
 
-  VkPipelineLayoutCreateInfo layoutInfo{};
-  layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-  layoutInfo.setLayoutCount = 0;
-  layoutInfo.pushConstantRangeCount = 1;
-  layoutInfo.pPushConstantRanges = &pushRange;
+  VkPipelineLayoutCreateInfo ptLayoutInfo{};
+  ptLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+  ptLayoutInfo.setLayoutCount = 1;
+  ptLayoutInfo.pSetLayouts = &descriptorSetLayout_;
+  ptLayoutInfo.pushConstantRangeCount = 1;
+  ptLayoutInfo.pPushConstantRanges = &pushRange;
 
-  checkVk(vkCreatePipelineLayout(device_, &layoutInfo, nullptr,
+  checkVk(vkCreatePipelineLayout(device_, &ptLayoutInfo, nullptr,
                                  &pointShadowPipelineLayout_),
           "Failed to create point shadow pipeline layout");
 

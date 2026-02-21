@@ -29,6 +29,7 @@ namespace ECS
             world.AddSystem(FeatureSystemFactory.Safe("InputMovementSystem", Systems.InputMovementSystem));
             world.AddSystem(FeatureSystemFactory.Safe("TimerSystem", Systems.TimerSystem));
             world.AddSystem(FeatureSystemFactory.Safe("PhysicsSystem", Systems.PhysicsSystem));
+            world.AddSystem(FeatureSystemFactory.Safe("AnimationSystem", Systems.AnimationSystem));
         }
     }
 

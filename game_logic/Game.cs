@@ -7,10 +7,17 @@ public static class Game
     {
         PhysicsWorld.Instance.Init();
 
-        int playerMesh = NativeBridge.LoadMesh("models/AnimationLibrary_Godot_Standard.glb");
+        int playerMesh = NativeBridge.LoadSkinnedMesh("models/AnimationLibrary_Godot_Standard.glb");
         if (playerMesh >= 0)
         {
-            Console.WriteLine("[Game] Player mesh loaded.");
+            Console.WriteLine("[Game] Player mesh loaded (skinned).");
+            string[] animNames = NativeBridge.GetAnimationNames(playerMesh);
+            if (animNames.Length > 0)
+            {
+                Console.WriteLine("[Game] Found " + animNames.Length + " animations:");
+                foreach (string name in animNames)
+                    Console.WriteLine("  - " + name);
+            }
         }
         else
         {
@@ -21,9 +28,20 @@ public static class Game
             playerMesh,
             new Transform
             {
-                Position = new Vec3(0f, 1.2f, 0f)
+                Position = new Vec3(0f, 0f, 0f)
             }
         );
+        if (NativeBridge.GetAnimationCount(playerMesh) > 0)
+        {
+            world.AddComponent(player, new Animator
+            {
+                ClipName = "Idle_Loop",
+                IdleClip = "Idle_Loop",
+                MoveClip = "Jog_Fwd_Loop"
+            });
+            ref var mc = ref world.GetRef<MeshComponent>(player);
+            mc.RenderOffset = new Vec3(0f, -0.7f, 0f);
+        }
         world.AddComponent(player, new Collider
         {
             Shape = ShapeType.Capsule,
@@ -64,7 +82,7 @@ public static class Game
             new Light
             {
                 Type = LightType.Directional,
-                Direction = new Vec3(-1f, -0.5f, -0.5f),
+                Direction = new Vec3(0.5f, -1f, -0.5f),
                 Intensity = 1f,
                 CastShadow = true
             }

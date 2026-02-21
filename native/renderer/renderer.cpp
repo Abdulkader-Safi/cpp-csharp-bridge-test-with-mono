@@ -76,6 +76,7 @@ bool VulkanRenderer::init(int width, int height, const char *title) {
     createUniformBuffers();
     createShadowUBOBuffers();
     createPointShadowUBOBuffers();
+    createBoneSSBOs();
     createDescriptorPool();
     createDescriptorSets();
     createTextureSampler();
@@ -105,6 +106,7 @@ void VulkanRenderer::cleanup() {
 
   cleanupUIResources();
   cleanupMaterialResources();
+  cleanupBoneSSBOs();
   cleanupCubeShadowResources();
   cleanupShadowResources();
   cleanupSwapchain();
@@ -211,6 +213,7 @@ void VulkanRenderer::renderFrame() {
   updateUniformBuffer(currentFrame_);
   updateShadowData(currentFrame_);
   updatePointShadowData(currentFrame_);
+  updateBoneSSBO(currentFrame_);
 
   if (debugOverlayEnabled_) {
     buildDebugOverlayGeometry();
@@ -329,6 +332,15 @@ void VulkanRenderer::recordCommandBuffer(VkCommandBuffer commandBuffer,
 
       PushConstantData pc{};
       pc.model = ent.transform;
+      pc.boneCount = 0;
+      pc.boneOffset = 0;
+      auto bit = entityBoneOffset_.find(static_cast<int>(i));
+      if (bit != entityBoneOffset_.end() && ent.animatorIndex >= 0) {
+        const auto &animator = animators_[ent.animatorIndex];
+        pc.boneCount = static_cast<int>(
+            skeletons_[animator.skeletonIndex].joints.size());
+        pc.boneOffset = bit->second;
+      }
       vkCmdPushConstants(commandBuffer, pipelineLayout_,
                          VK_SHADER_STAGE_VERTEX_BIT, 0,
                          sizeof(PushConstantData), &pc);
@@ -736,6 +748,9 @@ void VulkanRenderer::recordShadowPass(VkCommandBuffer cmd) {
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, vbOffsets);
     vkCmdBindIndexBuffer(cmd, indexBuffer_, 0, VK_INDEX_TYPE_UINT32);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            shadowPipelineLayout_, 0, 1,
+                            &descriptorSets_[currentFrame_], 0, nullptr);
 
     for (size_t i = 0; i < entities_.size(); i++) {
       const auto &ent = entities_[i];
@@ -747,6 +762,15 @@ void VulkanRenderer::recordShadowPass(VkCommandBuffer cmd) {
       ShadowPushConstants pc{};
       pc.lightViewProj = shadowData_.lightSpaceMatrices[s];
       pc.model = ent.transform;
+      pc.boneCount = 0;
+      pc.boneOffset = 0;
+      auto bit = entityBoneOffset_.find(static_cast<int>(i));
+      if (bit != entityBoneOffset_.end() && ent.animatorIndex >= 0) {
+        const auto &animator = animators_[ent.animatorIndex];
+        pc.boneCount = static_cast<int>(
+            skeletons_[animator.skeletonIndex].joints.size());
+        pc.boneOffset = bit->second;
+      }
       vkCmdPushConstants(cmd, shadowPipelineLayout_, VK_SHADER_STAGE_VERTEX_BIT,
                          0, sizeof(ShadowPushConstants), &pc);
 
@@ -841,6 +865,9 @@ void VulkanRenderer::recordPointShadowPass(VkCommandBuffer cmd) {
       VkDeviceSize vbOff[] = {0};
       vkCmdBindVertexBuffers(cmd, 0, 1, vbs, vbOff);
       vkCmdBindIndexBuffer(cmd, indexBuffer_, 0, VK_INDEX_TYPE_UINT32);
+      vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              pointShadowPipelineLayout_, 0, 1,
+                              &descriptorSets_[currentFrame_], 0, nullptr);
 
       for (size_t e = 0; e < entities_.size(); e++) {
         const auto &ent = entities_[e];
@@ -853,6 +880,15 @@ void VulkanRenderer::recordPointShadowPass(VkCommandBuffer cmd) {
         pc.lightViewProj = lightViewProj;
         pc.model = ent.transform;
         pc.lightPosAndFar = glm::vec4(lightPos, farPlane);
+        pc.boneCount = 0;
+        pc.boneOffset = 0;
+        auto bit = entityBoneOffset_.find(static_cast<int>(e));
+        if (bit != entityBoneOffset_.end() && ent.animatorIndex >= 0) {
+          const auto &animator = animators_[ent.animatorIndex];
+          pc.boneCount = static_cast<int>(
+              skeletons_[animator.skeletonIndex].joints.size());
+          pc.boneOffset = bit->second;
+        }
         vkCmdPushConstants(cmd, pointShadowPipelineLayout_,
                            VK_SHADER_STAGE_VERTEX_BIT |
                                VK_SHADER_STAGE_FRAGMENT_BIT,

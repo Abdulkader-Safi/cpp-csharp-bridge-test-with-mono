@@ -4,18 +4,23 @@
 #include <GLFW/glfw3.h>
 
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#define GLM_ENABLE_EXPERIMENTAL
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <array>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #define MAX_LIGHTS 8
 #define MAX_SHADOW_LIGHTS 4
 #define MAX_POINT_SHADOW_LIGHTS 2
 #define SHADOW_MAP_SIZE 2048
+#define MAX_BONES 128
+#define MAX_SKINNED_ENTITIES 32
 
 enum LightType {
   LIGHT_DIRECTIONAL = 0,
@@ -46,6 +51,8 @@ struct Vertex {
   glm::vec3 normal;
   glm::vec3 color;
   glm::vec2 uv;
+  glm::uvec4 joints;
+  glm::vec4 weights;
 
   static VkVertexInputBindingDescription getBindingDescription() {
     VkVertexInputBindingDescription desc{};
@@ -55,9 +62,9 @@ struct Vertex {
     return desc;
   }
 
-  static std::array<VkVertexInputAttributeDescription, 4>
+  static std::array<VkVertexInputAttributeDescription, 6>
   getAttributeDescriptions() {
-    std::array<VkVertexInputAttributeDescription, 4> attrs{};
+    std::array<VkVertexInputAttributeDescription, 6> attrs{};
     attrs[0].binding = 0;
     attrs[0].location = 0;
     attrs[0].format = VK_FORMAT_R32G32B32_SFLOAT;
@@ -77,6 +84,16 @@ struct Vertex {
     attrs[3].location = 3;
     attrs[3].format = VK_FORMAT_R32G32_SFLOAT;
     attrs[3].offset = offsetof(Vertex, uv);
+
+    attrs[4].binding = 0;
+    attrs[4].location = 4;
+    attrs[4].format = VK_FORMAT_R32G32B32A32_UINT;
+    attrs[4].offset = offsetof(Vertex, joints);
+
+    attrs[5].binding = 0;
+    attrs[5].location = 5;
+    attrs[5].format = VK_FORMAT_R32G32B32A32_SFLOAT;
+    attrs[5].offset = offsetof(Vertex, weights);
 
     return attrs;
   }
@@ -134,11 +151,17 @@ struct UniformBufferObject {
 
 struct PushConstantData {
   glm::mat4 model;
+  int boneCount;
+  int boneOffset;
+  int _pad[2];
 };
 
 struct ShadowPushConstants {
   glm::mat4 lightViewProj;
   glm::mat4 model;
+  int boneCount;
+  int boneOffset;
+  int _pad[2];
 };
 
 struct ShadowUBO {
@@ -168,6 +191,9 @@ struct PointShadowPushConstants {
   glm::mat4 lightViewProj;
   glm::mat4 model;
   alignas(16) glm::vec4 lightPosAndFar; // xyz = light pos, w = far plane
+  int boneCount;
+  int boneOffset;
+  int _pad[2];
 };
 
 struct PointShadowUBO {
@@ -177,6 +203,50 @@ struct PointShadowUBO {
   alignas(4) int numPointShadowLights;
   alignas(4) float pointShadowBias;
   alignas(8) float _pad[2];
+};
+
+// ---------------------------------------------------------------------------
+// Skeletal animation data
+// ---------------------------------------------------------------------------
+
+struct JointNode {
+  int parentIndex = -1;
+  glm::mat4 inverseBindMatrix = glm::mat4(1.0f);
+  glm::vec3 restTranslation = glm::vec3(0.0f);
+  glm::quat restRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+  glm::vec3 restScale = glm::vec3(1.0f);
+};
+
+struct AnimationChannel {
+  int jointIndex = 0;
+  int pathType = 0; // 0=translation, 1=rotation, 2=scale
+  int interpolation = 1; // 0=step, 1=linear, 2=cubicspline
+  std::vector<float> timestamps;
+  std::vector<float> values; // vec3 for T/S (3 floats), quat for R (4 floats)
+};
+
+struct AnimationClip {
+  std::string name;
+  float duration = 0.0f;
+  std::vector<AnimationChannel> channels;
+};
+
+struct SkeletonData {
+  std::vector<JointNode> joints;
+  std::vector<AnimationClip> clips;
+};
+
+struct AnimatorState {
+  int skeletonIndex = -1;
+  int entityIndex = -1;
+  int currentClip = 0;
+  float currentTime = 0.0f;
+  float speed = 1.0f;
+  bool loop = true;
+  bool playing = true;
+  bool active = false;
+  std::vector<glm::mat4> localTransforms;
+  std::vector<glm::mat4> finalMatrices;
 };
 
 struct MaterialData {
@@ -192,12 +262,14 @@ struct MeshData {
   uint32_t indexOffset;
   uint32_t indexCount;
   int materialId = 0;
+  int skeletonIndex = -1;
 };
 
 struct EntityData {
   int meshId;
   glm::mat4 transform;
   bool active;
+  int animatorIndex = -1;
 };
 
 struct QueueFamilyIndices {
@@ -274,6 +346,21 @@ public:
   // Debug overlay
   void setDebugOverlay(bool enabled);
   int getActiveEntityCount() const;
+
+  // Skinned mesh / animation API
+  int loadSkinnedMesh(const char *path);
+  int createAnimator(int entityId);
+  void destroyAnimator(int handle);
+  void setAnimation(int handle, const char *name);
+  void updateAnimator(int handle, float dt);
+  int getAnimationCount(int meshId);
+  const char *getAnimationName(int meshId, int index);
+  float getAnimationDuration(int handle);
+  float getAnimationTime(int handle);
+  void setAnimationTime(int handle, float time);
+  void setAnimationSpeed(int handle, float speed);
+  void setAnimationLooping(int handle, bool loop);
+  void setAnimationPlaying(int handle, bool playing);
 
   // Debug wireframe entities (rendered only when debug overlay is on)
   int createDebugEntity(int meshId);
@@ -384,6 +471,15 @@ private:
   std::vector<EntityData> entities_;
   std::vector<int> freeEntitySlots_;
 
+  // Skeletal animation
+  std::vector<SkeletonData> skeletons_;
+  std::vector<AnimatorState> animators_;
+  std::vector<int> freeAnimatorSlots_;
+  std::vector<VkBuffer> boneSSBOs_;
+  std::vector<VkDeviceMemory> boneSSBOMemory_;
+  std::vector<void *> boneSSBOMapped_;
+  std::unordered_map<int, int> entityBoneOffset_; // entity index → SSBO offset
+
   // Debug wireframe pipeline + entities
   VkPipeline debugPipeline_ = VK_NULL_HANDLE;
   std::vector<EntityData> debugEntities_;
@@ -465,6 +561,15 @@ private:
   int allocateEntity(std::vector<EntityData> &pool, std::vector<int> &freeSlots,
                      int meshId);
   void recalcNumLights();
+
+  // Bone SSBO
+  void createBoneSSBOs();
+  void cleanupBoneSSBOs();
+  void updateBoneSSBO(uint32_t currentFrame);
+
+  // Animation helpers (implemented in scene/animation.cpp)
+  void sampleAnimation(AnimatorState &state, const SkeletonData &skeleton);
+  void computeBoneMatrices(AnimatorState &state, const SkeletonData &skeleton);
 
   // Helpers
   QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device) const;

@@ -41,13 +41,14 @@ Built-in frame pipeline (registered in `game_logic/Game.cs`):
 1. `InputMovementSystem`
 2. `TimerSystem`
 3. `PhysicsSystem`
-4. `FreeCameraSystem`
-5. `CameraFollowSystem`
-6. `LightSyncSystem`
-7. `HierarchyTransformSystem`
-8. `DebugOverlaySystem`
-9. `DebugColliderRenderSystem`
-10. `RenderSyncSystem` (always last)
+4. `AnimationSystem`
+5. `FreeCameraSystem`
+6. `CameraFollowSystem`
+7. `LightSyncSystem`
+8. `HierarchyTransformSystem`
+9. `DebugOverlaySystem`
+10. `DebugColliderRenderSystem`
+11. `RenderSyncSystem` (always last)
 
 ## Feature Modules
 

@@ -16,6 +16,13 @@ namespace ECS
                 {
                     bool hasWt = world.HasComponent<WorldTransform>(e);
                     float[] matrix = hasWt ? world.GetRef<WorldTransform>(e).Matrix : tr.ToMatrix();
+                    // Apply render offset (e.g. shift skinned mesh down to align feet with capsule bottom)
+                    if (mc.RenderOffset.X != 0f || mc.RenderOffset.Y != 0f || mc.RenderOffset.Z != 0f)
+                    {
+                        matrix[12] += mc.RenderOffset.X;
+                        matrix[13] += mc.RenderOffset.Y;
+                        matrix[14] += mc.RenderOffset.Z;
+                    }
                     NativeBridge.SetEntityTransform(mc._RendererEntityId, matrix);
                 }
             }

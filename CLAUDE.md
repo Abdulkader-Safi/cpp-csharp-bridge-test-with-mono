@@ -36,13 +36,13 @@ Two-folder structure separates engine from game code:
   - `physics/` — PhysicsBridge.cs, PhysicsWorld.cs
   - `runtime/` — Viewer.cs, HotReload.cs
 - **`game_logic/`** — Game code (user edits): Game.cs, GameConstants.cs
-  - `systems/` — One file per system (partial class pattern): InputMovementSystem.cs, TimerSystem.cs, PhysicsSystem.cs, CameraSystems.cs, LightSyncSystem.cs, HierarchyTransformSystem.cs, DebugSystems.cs, RenderSyncSystem.cs, MovementCapabilities.cs
+  - `systems/` — One file per system (partial class pattern): InputMovementSystem.cs, TimerSystem.cs, PhysicsSystem.cs, AnimationSystem.cs, CameraSystems.cs, LightSyncSystem.cs, HierarchyTransformSystem.cs, DebugSystems.cs, RenderSyncSystem.cs, MovementCapabilities.cs
   - `features/` — GameFeatureModules.cs (system registration)
 - **`native/`** — C++ renderer, organized into subdirectories:
   - `renderer.h` — Shared VulkanRenderer class declaration
   - `bridge.cpp` — `extern "C"` wrappers for P/Invoke
   - `renderer/` — Core Vulkan: renderer.cpp (init, cleanup, renderFrame, camera, lighting, shadows), vulkan_init.cpp (instance, device, swapchain, pipelines, descriptors), vulkan_util.cpp (buffers, images, shader modules)
-  - `scene/` — Scene objects: mesh.cpp (glTF loading, procedural primitives), entity.cpp (entity pool, debug entities), material.cpp (textures, samplers)
+  - `scene/` — Scene objects: mesh.cpp (glTF loading, procedural primitives), entity.cpp (entity pool, debug entities), material.cpp (textures, samplers), animation.cpp (skeletal animation, bone transforms)
   - `ui/` — UI overlay: ui.cpp (pipeline, font atlas, text rendering)
 
 - **`cli/`** — `safi` CLI script for project scaffolding
@@ -106,7 +106,7 @@ List<int> entities = world.Query(typeof(Transform), typeof(Rigidbody));
 Built-in system chain (registered in `game_logic/Game.cs`):
 
 ```
-InputMovement → Timer → Physics → FreeCamera → CameraFollow → LightSync → HierarchyTransform → DebugOverlay → DebugColliderRender → RenderSync
+InputMovement → Timer → Physics → Animation → FreeCamera → CameraFollow → LightSync → HierarchyTransform → DebugOverlay → DebugColliderRender → RenderSync
 ```
 
 ## Physics (Jolt via joltc)
@@ -164,6 +164,17 @@ C# runtime configuration via `NativeBridge`:
 - `SetShadowBounds(float)` — directional shadow ortho half-extent (default 25.0)
 
 Enable per-light via `Light.CastShadow = true` in C#.
+
+## Skeletal Animation
+
+The engine supports skeletal animation from glTF files with GPU skinning. Key components:
+
+- **`Animator`** component (`managed/core/Components.cs`) — Drives animation playback per entity. Fields: `ClipName` (initial clip), `IdleClip`/`MoveClip` (for velocity-based switching), `Speed`, `Loop`, `Playing`. Internal: `_AnimHandle`, `_CurrentClipName`.
+- **`MeshComponent.RenderOffset`** (`Vec3`) — Visual offset applied in `RenderSyncSystem` to align skinned mesh origin with physics collider (e.g., `Y = -(capsuleHalfHeight + capsuleRadius)` to place feet at capsule bottom).
+- **`AnimationSystem`** (`game_logic/systems/AnimationSystem.cs`) — Creates animator handles, switches clips based on horizontal physics velocity (threshold 0.5 units/s), advances bone transforms each frame.
+- **C++ animation** (`native/scene/animation.cpp`) — Skeleton parsing, keyframe interpolation, bone hierarchy, GPU skinning in vertex shader.
+
+NativeBridge animation API: `LoadSkinnedMesh`, `CreateAnimator`, `DestroyAnimator`, `SetAnimation`, `UpdateAnimator`, `GetAnimationCount/Name/Names`, `GetAnimationDuration/Time`, `SetAnimationTime/Speed/Looping/Playing`.
 
 ## Hot Reload (Dev Mode)
 
