@@ -5,8 +5,10 @@
 `bridge.cpp` is the interface layer between C# (.NET) and C++. It contains:
 
 - A global `static VulkanRenderer g_renderer;` instance
-- `extern "C"` functions that delegate to `g_renderer` methods
+- `extern "C"` functions annotated with `RENDERER_API` that delegate to `g_renderer` methods
 - Try/catch wrappers for functions that may throw
+
+On Windows, `RENDERER_API` expands to `__declspec(dllexport)` to export symbols from the DLL. On macOS it is empty (symbols are exported by default from shared libraries).
 
 C# calls these functions via `[DllImport("renderer")]` in `managed/rendering/NativeBridge.cs`.
 
@@ -63,20 +65,20 @@ C# calls these functions via `[DllImport("renderer")]` in `managed/rendering/Nat
 
 ### Lighting
 
-| C Bridge                                                                   | C++ Method              |
-| -------------------------------------------------------------------------- | ----------------------- |
-| `renderer_set_light(idx, type, pos, dir, color, intensity, radius, cones, castShadow)` | `setLight()` |
-| `renderer_clear_light(idx)`                                                | `clearLight()`          |
-| `renderer_set_ambient(intensity)`                                          | `setAmbientIntensity()` |
+| C Bridge                                                                               | C++ Method              |
+| -------------------------------------------------------------------------------------- | ----------------------- |
+| `renderer_set_light(idx, type, pos, dir, color, intensity, radius, cones, castShadow)` | `setLight()`            |
+| `renderer_clear_light(idx)`                                                            | `clearLight()`          |
+| `renderer_set_ambient(intensity)`                                                      | `setAmbientIntensity()` |
 
 ### Shadows
 
-| C Bridge                                    | C++ Method              |
-| ------------------------------------------- | ----------------------- |
-| `renderer_set_shadow_map_size(size)`        | `setShadowMapSize()`    |
-| `renderer_set_shadow_bias(bias)`            | `setShadowBias()`       |
-| `renderer_set_point_shadow_bias(bias)`      | `setPointShadowBias()`  |
-| `renderer_set_shadow_bounds(extent)`        | `setShadowBounds()`     |
+| C Bridge                               | C++ Method             |
+| -------------------------------------- | ---------------------- |
+| `renderer_set_shadow_map_size(size)`   | `setShadowMapSize()`   |
+| `renderer_set_shadow_bias(bias)`       | `setShadowBias()`      |
+| `renderer_set_point_shadow_bias(bias)` | `setPointShadowBias()` |
+| `renderer_set_shadow_bounds(extent)`   | `setShadowBounds()`    |
 
 Shadow casting is enabled per-light via the `castShadow` parameter of `renderer_set_light`.
 

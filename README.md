@@ -24,17 +24,31 @@ A Vulkan-based ECS game engine built with C# and C++. C# drives the main loop an
 - **Physics** — Jolt Physics integration via [joltc](https://github.com/amerkoleci/joltc) C API. Rigid body dynamics (static/kinematic/dynamic), collider shapes (box, sphere, capsule, cylinder, plane), gravity, friction, restitution, and damping. Fixed timestep (1/60s) with accumulator pattern
 - **Hot Reload** — `make dev` watches `game_logic/` and live-reloads on save without restarting. Editing any file re-runs `Game.Setup`, so scene changes (new entities, lights, system registration) take effect immediately
 - **CLI Tool (`safi`)** — Install the engine once, then scaffold standalone game projects with `safi new`. Each project contains only game code — `safi run`, `safi dev`, and `safi build` compile against the installed engine
-- **macOS App Bundle** — Packageable as a standalone `.app` with embedded runtime and assets
+- **Cross-Platform** — Runs on macOS (MoltenVK) and Windows (native Vulkan). Packageable as a macOS `.app` bundle
 
 ## Quick Start
 
 ### Prerequisites
 
-- [Mono](https://www.mono-project.com/) (`mcs`, `mono`)
+#### macOS (Homebrew)
+
+- [.NET SDK 10.0](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [CMake](https://cmake.org/) (>= 3.20)
-- [Vulkan SDK](https://vulkan.lunarg.com/) (MoltenVK on macOS)
+- [Vulkan SDK](https://vulkan.lunarg.com/) (includes MoltenVK and `glslc`)
 - [GLFW](https://www.glfw.org/) and [GLM](https://github.com/g-truc/glm) — `brew install glfw glm`
-- **glslc** (SPIR-V shader compiler, included with Vulkan SDK)
+
+#### Windows
+
+- [.NET SDK 10.0](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Visual Studio 2022](https://visualstudio.microsoft.com/) with **"Desktop development with C++"** workload
+- [CMake](https://cmake.org/) (>= 3.20) — `winget install Kitware.CMake`
+- [Vulkan SDK](https://vulkan.lunarg.com/) (includes `glslc`)
+- [vcpkg](https://github.com/microsoft/vcpkg) with GLFW and GLM:
+  ```sh
+  git clone https://github.com/microsoft/vcpkg.git C:/vcpkg
+  C:/vcpkg/bootstrap-vcpkg.bat
+  C:/vcpkg/vcpkg install glfw3:x64-windows glm:x64-windows
+  ```
 
 ### Option A: Create a Game Project (Recommended)
 
@@ -74,11 +88,41 @@ If you already cloned without `--recursive`, fetch the submodules separately:
 git submodule update --init --recursive
 ```
 
+#### macOS
+
 ```sh
 make run
 ```
 
-This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, builds the Jolt Physics library, compiles all C# sources with Mono, and launches the viewer with the correct MoltenVK environment.
+#### Windows (manual build)
+
+```sh
+# Shaders
+mkdir -p build/shaders
+glslc native/shaders/shader.vert -o build/shaders/vert.spv
+glslc native/shaders/shader.frag -o build/shaders/frag.spv
+glslc native/shaders/ui.vert -o build/shaders/ui_vert.spv
+glslc native/shaders/ui.frag -o build/shaders/ui_frag.spv
+glslc native/shaders/shadow.vert -o build/shaders/shadow_vert.spv
+glslc native/shaders/shadow_point.vert -o build/shaders/shadow_point_vert.spv
+glslc native/shaders/shadow_point.frag -o build/shaders/shadow_point_frag.spv
+
+# Renderer DLL
+cmake -S native -B build/native -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build build/native --config Release --target renderer
+
+# Physics DLL
+cmake -S native/joltc -B build/physics -DJPH_BUILD_SHARED=ON -DJPH_SAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/physics --config Release --target joltc
+cp build/physics/bin/Release/joltc.dll build/
+
+# C# build and run
+dotnet build Viewer.csproj -c Release
+cp build/*.dll bin/Release/net10.0/
+dotnet run --project Viewer.csproj -c Release --no-build
+```
+
+This compiles GLSL shaders to SPIR-V, builds the C++ shared library via CMake, builds the Jolt Physics library, compiles all C# assemblies, and launches the viewer.
 
 ### Controls
 
@@ -121,7 +165,7 @@ To enable free camera, register `Systems.FreeCameraSystem` in `game_logic/Game.c
 ```
 C# Engine (managed/)                C++ Renderer (native/)         Physics (native/joltc/)
   core/       World, Components       renderer/  Vulkan core          Jolt Physics C API
-  rendering/  NativeBridge             scene/     Mesh, Entity         libjoltc.dylib
+  rendering/  NativeBridge             scene/     Mesh, Entity         libjoltc.dylib/.dll
   physics/    PhysicsBridge, World     ui/        Text overlay         (git submodule)
   runtime/    Viewer, HotReload        shaders/   GLSL → SPIR-V
 C# Game (game_logic/)                  bridge.cpp (extern "C")

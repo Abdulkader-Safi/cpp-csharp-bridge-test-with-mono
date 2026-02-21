@@ -1,5 +1,16 @@
 #pragma once
 
+// DLL export/import macro for Windows
+#ifdef _WIN32
+#ifdef RENDERER_EXPORTS
+#define RENDERER_API __declspec(dllexport)
+#else
+#define RENDERER_API __declspec(dllimport)
+#endif
+#else
+#define RENDERER_API
+#endif
+
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
@@ -219,7 +230,7 @@ struct JointNode {
 
 struct AnimationChannel {
   int jointIndex = 0;
-  int pathType = 0; // 0=translation, 1=rotation, 2=scale
+  int pathType = 0;      // 0=translation, 1=rotation, 2=scale
   int interpolation = 1; // 0=step, 1=linear, 2=cubicspline
   std::vector<float> timestamps;
   std::vector<float> values; // vec3 for T/S (3 floats), quat for R (4 floats)

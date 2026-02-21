@@ -17,7 +17,7 @@ features:
     details: Arch ECS with struct components and ref returns. Data-oriented design with archetype chunk storage for cache-friendly iteration.
     icon: "\U0001F3AE"
   - title: Vulkan Rendering
-    details: C++ rendering backend via MoltenVK. glTF loading, multi-entity draw calls, Blinn-Phong lighting, shadows, and texture mapping.
+    details: C++ rendering backend with native Vulkan (Windows) and MoltenVK (macOS). glTF loading, multi-entity draw calls, Blinn-Phong lighting, shadows, and texture mapping.
     icon: "\U0001F3A8"
   - title: P/Invoke Bridge
     details: Clean C#/C++ boundary via DllImport. Systems push transforms and lights to the GPU each frame.

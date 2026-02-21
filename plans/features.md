@@ -31,6 +31,7 @@
 | Debug collider visualization (wireframe overlay, F3 toggle, per-collider color)                           | Done   |
 | Shadows (directional, spot, point cubemap — 5x5 PCF soft filtering, stable frustum fitting, configurable) | Done   |
 | CLI tool (`safi` — project scaffolding, build, run, dev, app bundle)                                      | Done   |
+| Windows support (native Vulkan, MSVC, vcpkg)                                                              | Done   |
 
 --https://bevy.org/-
 
@@ -132,7 +133,8 @@
 
 ### 14. Cross-Platform (Bevy ships with this)
 
-- [ ] **Windows / Linux builds** — Currently macOS only
+- [x] **Windows build** — Native Vulkan, MSVC, vcpkg for dependencies
+- [ ] **Linux build** — GCC/Clang, native Vulkan
 - [ ] **Web export** — Emscripten + WebGPU/WebGL
 
 ---
@@ -182,4 +184,4 @@
 27. Instanced rendering
 28. ~~Hot reloading (game logic)~~ ✓
 29. Hot reloading (assets)
-30. Cross-platform builds
+30. ~~Cross-platform builds (Windows)~~ ✓

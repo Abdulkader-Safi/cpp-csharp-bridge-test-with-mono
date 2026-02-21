@@ -10,20 +10,22 @@ This compiles shaders, builds the C++ shared library, builds the physics library
 
 ## Build Targets
 
-| Command        | Description                                                    |
-| -------------- | -------------------------------------------------------------- |
-| `make run`     | Build everything and run the Vulkan viewer                     |
-| `make dev`     | Build and run with hot reload (edit C# game logic live)        |
+| Command        | Description                                                        |
+| -------------- | ------------------------------------------------------------------ |
+| `make run`     | Build everything and run the Vulkan viewer                         |
+| `make dev`     | Build and run with hot reload (edit C# game logic live)            |
 | `make viewer`  | Build shaders + C++ dylib + physics dylib + C# assemblies (no run) |
-| `make app`     | Build macOS `.app` bundle                                      |
-| `make shaders` | Compile GLSL shaders to SPIR-V only                            |
-| `make test`    | Run engine smoke tests                                         |
-| `make install` | Build engine + install safi CLI to `~/.safi-engine/`           |
-| `make clean`   | Remove all build artifacts (`build/`, `compile_commands.json`) |
+| `make app`     | Build macOS `.app` bundle                                          |
+| `make shaders` | Compile GLSL shaders to SPIR-V only                                |
+| `make test`    | Run engine smoke tests                                             |
+| `make install` | Build engine + install safi CLI to `~/.safi-engine/`               |
+| `make clean`   | Remove all build artifacts (`build/`, `compile_commands.json`)     |
 
 ### `make run`
 
-The primary development command. Builds all four stages (shaders, C++ renderer, physics library, C# assemblies) then launches:
+The primary development command. Builds all four stages (shaders, C++ renderer, physics library, C# assemblies) then launches.
+
+**macOS:**
 
 ```bash
 DYLD_LIBRARY_PATH=build:/opt/homebrew/lib \
@@ -33,6 +35,10 @@ VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json \
 
 - `DYLD_LIBRARY_PATH` — locates `librenderer.dylib` and `libjoltc.dylib` in `build/`, plus MoltenVK/GLFW in `/opt/homebrew/lib`
 - `VK_ICD_FILENAMES` — tells the Vulkan loader where to find the MoltenVK ICD (note: `/etc/` not `/share/` on Homebrew)
+
+**Windows:**
+
+On Windows, DLLs are found by placing them next to the executable or on `PATH`. The Makefile auto-detects the platform and adjusts paths accordingly. No `DYLD_LIBRARY_PATH` or `VK_ICD_FILENAMES` is needed — Windows uses native Vulkan drivers directly.
 
 ### `make dev`
 
@@ -96,19 +102,49 @@ make clean  # removes build/ and compile_commands.json
 
 The build has four stages that run in dependency order:
 
-```
-1. GLSL → SPIR-V              (glslc)
-2. C++ → librenderer.dylib    (CMake + clang++)
-3. Jolt → libjoltc.dylib      (CMake, first build fetches JoltPhysics ~1 min)
-4. C# → assemblies            (dotnet build)
-```
+| Stage       | macOS Output              | Windows Output        | Tool                                       |
+| ----------- | ------------------------- | --------------------- | ------------------------------------------ |
+| 1. Shaders  | `build/shaders/*.spv`     | `build/shaders/*.spv` | `glslc`                                    |
+| 2. Renderer | `build/librenderer.dylib` | `build/renderer.dll`  | CMake + clang++/MSVC                       |
+| 3. Physics  | `build/libjoltc.dylib`    | `build/joltc.dll`     | CMake (fetches JoltPhysics on first build) |
+| 4. C#       | `.dll` assemblies         | `.dll` assemblies     | `dotnet build`                             |
 
 Stage 3 only runs on first build or after `make clean`. Subsequent builds skip it if the physics library already exists.
+
+### Windows Manual Build
+
+If `make` is not available on Windows, you can build each stage manually:
+
+```bash
+# 1. Shaders
+mkdir -p build/shaders
+glslc native/shaders/shader.vert -o build/shaders/vert.spv
+glslc native/shaders/shader.frag -o build/shaders/frag.spv
+glslc native/shaders/ui.vert -o build/shaders/ui_vert.spv
+glslc native/shaders/ui.frag -o build/shaders/ui_frag.spv
+glslc native/shaders/shadow.vert -o build/shaders/shadow_vert.spv
+glslc native/shaders/shadow_point.vert -o build/shaders/shadow_point_vert.spv
+glslc native/shaders/shadow_point.frag -o build/shaders/shadow_point_frag.spv
+
+# 2. Renderer DLL
+cmake -S native -B build/native -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build build/native --config Release --target renderer
+
+# 3. Physics DLL
+cmake -S native/joltc -B build/physics -DJPH_BUILD_SHARED=ON -DJPH_SAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/physics --config Release --target joltc
+cp build/physics/bin/Release/joltc.dll build/
+
+# 4. C# build and run
+dotnet build Viewer.csproj -c Release
+cp build/*.dll bin/Release/net10.0/
+dotnet run --project Viewer.csproj -c Release --no-build
+```
 
 ## What the Build Does
 
 1. **Compiles shaders** — `glslc` compiles 7 GLSL files (scene, UI, shadow) to SPIR-V
-2. **Builds C++ renderer** — CMake compiles renderer code into `build/librenderer.dylib`
-3. **Builds physics** — CMake compiles joltc into `build/libjoltc.dylib`
+2. **Builds C++ renderer** — CMake compiles renderer code into `build/librenderer.dylib` (macOS) or `build/renderer.dll` (Windows)
+3. **Builds physics** — CMake compiles joltc into `build/libjoltc.dylib` (macOS) or `build/joltc.dll` (Windows)
 4. **Compiles C#** — `dotnet build` compiles all `.csproj` projects (Engine, GameLogic, Viewer)
-5. **Links at runtime** — the .NET runtime loads both `.dylib` files via P/Invoke
+5. **Links at runtime** — the .NET runtime loads native libraries via P/Invoke

@@ -31,18 +31,24 @@ void VulkanRenderer::createInstance() {
   if (!glfwExts || glfwExtCount == 0)
     throw std::runtime_error(
         "GLFW cannot find Vulkan loader. "
-        "Ensure DYLD_LIBRARY_PATH includes /opt/homebrew/lib");
+        "Ensure the Vulkan SDK is installed and on your PATH");
   std::vector<const char *> extensions(glfwExts, glfwExts + glfwExtCount);
 
+#ifdef __APPLE__
   extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
   extensions.push_back("VK_KHR_get_physical_device_properties2");
+#endif
 
   VkInstanceCreateInfo createInfo{};
   createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   createInfo.pApplicationInfo = &appInfo;
   createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
   createInfo.ppEnabledExtensionNames = extensions.data();
+#ifdef __APPLE__
   createInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+#else
+  createInfo.flags = 0;
+#endif
 
   checkVk(vkCreateInstance(&createInfo, nullptr, &instance_),
           "Failed to create Vulkan instance");
@@ -156,8 +162,11 @@ void VulkanRenderer::createLogicalDevice() {
   VkPhysicalDeviceFeatures deviceFeatures{};
   deviceFeatures.fillModeNonSolid = VK_TRUE;
 
-  std::vector<const char *> deviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-                                                "VK_KHR_portability_subset"};
+  std::vector<const char *> deviceExtensions = {
+      VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+#ifdef __APPLE__
+  deviceExtensions.push_back("VK_KHR_portability_subset");
+#endif
 
   VkDeviceCreateInfo createInfo{};
   createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;

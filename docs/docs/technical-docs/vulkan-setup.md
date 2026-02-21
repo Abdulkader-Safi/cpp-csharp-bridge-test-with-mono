@@ -5,10 +5,10 @@
 `createInstance()` creates a `VkInstance` targeting Vulkan 1.0. Required extensions:
 
 - GLFW surface extensions (queried via `glfwGetRequiredInstanceExtensions`)
-- `VK_KHR_portability_enumeration` — required by MoltenVK on macOS
-- `VK_KHR_get_physical_device_properties2` — dependency of portability
+- `VK_KHR_portability_enumeration` — required by MoltenVK on macOS (skipped on Windows)
+- `VK_KHR_get_physical_device_properties2` — dependency of portability (macOS only)
 
-The instance creation flag includes `VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR`.
+On macOS, the instance creation flag includes `VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR`. On Windows, no portability flags or extensions are needed since native Vulkan drivers are used.
 
 No validation layers are enabled by default.
 
@@ -27,8 +27,8 @@ The selected GPU name is printed to stdout.
 `createLogicalDevice()` creates the device with:
 
 - Queue create infos for unique queue families (graphics may equal present)
-- Device extensions: `VK_KHR_swapchain`, `VK_KHR_portability_subset`
-- No special device features enabled
+- Device extensions: `VK_KHR_swapchain`, plus `VK_KHR_portability_subset` on macOS only
+- `fillModeNonSolid` device feature enabled (for debug wireframe rendering)
 
 After creation, retrieves `graphicsQueue_` and `presentQueue_` handles.
 

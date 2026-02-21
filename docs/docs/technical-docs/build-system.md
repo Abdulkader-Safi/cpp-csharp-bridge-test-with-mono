@@ -46,7 +46,7 @@ Input files in `native/shaders/`, output in `build/shaders/`:
 
 ## CMake Configuration
 
-`native/CMakeLists.txt` builds the shared library:
+`native/CMakeLists.txt` builds the shared library. The build is cross-platform (macOS + Windows):
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
@@ -54,40 +54,39 @@ project(renderer LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 
 find_package(Vulkan REQUIRED)
-find_package(glfw3 REQUIRED)
-find_package(glm REQUIRED)
+find_package(glfw3 CONFIG REQUIRED)
+find_package(glm CONFIG REQUIRED)
 
-add_library(renderer SHARED
-    renderer/renderer.cpp
-    renderer/vulkan_init.cpp
-    renderer/vulkan_util.cpp
-    scene/mesh.cpp
-    scene/entity.cpp
-    scene/material.cpp
-    ui/ui.cpp
-    bridge.cpp
-)
+add_library(renderer SHARED ...)
 
-target_include_directories(renderer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vendor)
+target_compile_definitions(renderer PRIVATE RENDERER_EXPORTS=1)
 
-target_link_libraries(renderer PRIVATE
-    Vulkan::Vulkan
-    glfw
-    glm::glm
-    "-framework Cocoa"
-    "-framework IOKit"
-)
+# Windows-specific: M_PI and min/max macros
+if(WIN32)
+    target_compile_definitions(renderer PRIVATE _USE_MATH_DEFINES NOMINMAX)
+endif()
+
+target_link_libraries(renderer PRIVATE Vulkan::Vulkan glfw glm::glm)
+
+# macOS-only frameworks
+if(APPLE)
+    target_link_libraries(renderer PRIVATE "-framework Cocoa" "-framework IOKit")
+endif()
 ```
 
-Output: `build/librenderer.dylib`
+Output: `build/librenderer.dylib` (macOS) or `build/renderer.dll` (Windows)
 
-The Makefile runs CMake with `CMAKE_EXPORT_COMPILE_COMMANDS=ON` and symlinks `compile_commands.json` to the repo root for IDE intellisense.
+On Windows, the `RENDERER_API` macro (`__declspec(dllexport)`) is applied to all `extern "C"` bridge functions to export them from the DLL.
 
-**Dependencies** (installed via Homebrew):
+The Makefile runs CMake with `CMAKE_EXPORT_COMPILE_COMMANDS=ON` and symlinks `compile_commands.json` to the repo root for IDE intellisense. On Windows, it passes `-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake` to find vcpkg-installed dependencies.
 
-- Vulkan SDK (includes `glslc`, Vulkan headers, MoltenVK)
-- GLFW 3
-- GLM
+**Dependencies:**
+
+| Dependency | macOS (Homebrew)                 | Windows (vcpkg)                   |
+| ---------- | -------------------------------- | --------------------------------- |
+| Vulkan SDK | `brew install --cask vulkan-sdk` | Installer from vulkan.lunarg.com  |
+| GLFW 3     | `brew install glfw`              | `vcpkg install glfw3:x64-windows` |
+| GLM        | `brew install glm`               | `vcpkg install glm:x64-windows`   |
 
 **Vendor headers** (in `native/vendor/`, no separate build):
 
@@ -123,6 +122,8 @@ Game logic files in `game_logic/` are auto-discovered by `dotnet build` (default
 
 ## Runtime Environment
 
+### macOS
+
 `make run` sets environment variables before executing:
 
 ```bash
@@ -133,6 +134,15 @@ VK_ICD_FILENAMES=/opt/homebrew/etc/vulkan/icd.d/MoltenVK_icd.json \
 
 - `DYLD_LIBRARY_PATH` — locates `librenderer.dylib` and `libjoltc.dylib` (in `build/`) and MoltenVK/GLFW (in `/opt/homebrew/lib`)
 - `VK_ICD_FILENAMES` — tells the Vulkan loader where to find the MoltenVK ICD. Note: the path is under `/etc/` not `/share/` (Homebrew-specific)
+
+### Windows
+
+No environment variables are needed. Windows uses native Vulkan drivers. The native DLLs (`renderer.dll`, `joltc.dll`, `glfw3.dll`) must be in the same directory as the .NET executable, or copied there before running:
+
+```bash
+cp build/*.dll bin/Release/net10.0/
+dotnet run --project Viewer.csproj -c Release --no-build
+```
 
 :::tip Where to Edit
 **Adding a new shader**: Create the `.vert`/`.frag` file in `native/shaders/`. In the `Makefile`, add a new SPV variable (e.g., `NEW_VERT_SPV`), add a compilation rule, and add it to the `shaders:` dependency list.
