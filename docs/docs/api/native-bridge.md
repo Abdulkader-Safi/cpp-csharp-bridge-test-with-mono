@@ -179,3 +179,59 @@ NativeBridge.ClearDebugEntities();  // remove all debug entities
 | `ClearDebugEntities()`                | `void`  | Destroy all debug draw slots at once            |
 
 These are used by `DebugColliderRenderSystem` to visualize physics collider shapes. See [Debug Overlay](../features/debug-overlay.md) for details.
+
+## Skeletal Animation
+
+### Loading Skinned Meshes
+
+```csharp
+int meshId = NativeBridge.LoadSkinnedMesh("models/character.glb");
+string[] clips = NativeBridge.GetAnimationNames(meshId);
+int count = NativeBridge.GetAnimationCount(meshId);
+string name = NativeBridge.GetAnimationName(meshId, 0);
+```
+
+| Method                         | Returns    | Description                                 |
+| ------------------------------ | ---------- | ------------------------------------------- |
+| `LoadSkinnedMesh(path)`        | `int`      | Load a glTF with skeleton/animation data    |
+| `GetAnimationCount(meshId)`    | `int`      | Number of animation clips in a mesh         |
+| `GetAnimationName(meshId, i)`  | `string`   | Get clip name by index                      |
+| `GetAnimationNames(meshId)`    | `string[]` | Get all clip names                          |
+
+### Animator Lifecycle
+
+```csharp
+int handle = NativeBridge.CreateAnimator(rendererEntityId);
+NativeBridge.SetAnimation(handle, "Idle_Loop");
+NativeBridge.UpdateAnimator(handle, deltaTime);
+NativeBridge.DestroyAnimator(handle);
+```
+
+| Method                              | Returns | Description                                 |
+| ----------------------------------- | ------- | ------------------------------------------- |
+| `CreateAnimator(entityId)`          | `int`   | Create a C++ animator for a renderer entity |
+| `DestroyAnimator(handle)`           | `void`  | Destroy an animator                         |
+| `SetAnimation(handle, name)`        | `void`  | Switch to a named animation clip            |
+| `UpdateAnimator(handle, dt)`        | `void`  | Advance bone transforms by delta time       |
+
+### Playback Control
+
+```csharp
+NativeBridge.SetAnimationSpeed(handle, 1.5f);
+NativeBridge.SetAnimationLooping(handle, true);
+NativeBridge.SetAnimationPlaying(handle, true);
+float duration = NativeBridge.GetAnimationDuration(handle);
+float time = NativeBridge.GetAnimationTime(handle);
+NativeBridge.SetAnimationTime(handle, 0f);  // seek to start
+```
+
+| Method                              | Returns | Description                    |
+| ----------------------------------- | ------- | ------------------------------ |
+| `SetAnimationSpeed(handle, speed)`  | `void`  | Set playback speed multiplier  |
+| `SetAnimationLooping(handle, loop)` | `void`  | Enable/disable looping         |
+| `SetAnimationPlaying(handle, play)` | `void`  | Play or pause                  |
+| `GetAnimationDuration(handle)`      | `float` | Get clip duration in seconds   |
+| `GetAnimationTime(handle)`          | `float` | Get current playback time      |
+| `SetAnimationTime(handle, time)`    | `void`  | Seek to a specific time        |
+
+See [Animation](../features/animation.md) for ECS-level usage with the `Animator` component.

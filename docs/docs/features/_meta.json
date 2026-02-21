@@ -5,6 +5,7 @@
   "shadows",
   "textures",
   "physics",
+  "animation",
   "camera",
   "input",
   "time",

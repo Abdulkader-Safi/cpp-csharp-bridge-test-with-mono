@@ -103,21 +103,22 @@ world.AddComponent(entity, new Transform {
 
 ### MeshComponent
 
-Links an ECS entity to a loaded mesh and a renderer-side entity. Both fields are engine-internal (prefixed with `_`) — use `world.SpawnMeshEntity()` instead of setting them directly.
+Links an ECS entity to a loaded mesh and a renderer-side entity. Both `_MeshId` and `_RendererEntityId` are engine-internal (prefixed with `_`) — use `world.SpawnMeshEntity()` instead of setting them directly.
 
 ```csharp
 // Preferred: use SpawnMeshEntity
 int entity = world.SpawnMeshEntity(meshId, new Transform());
 
-// Manual (advanced): fields are engine-internal
-var mc = new MeshComponent();
-// mc._MeshId and mc._RendererEntityId are set by SpawnMeshEntity
+// Set render offset for skinned meshes (align feet with capsule bottom)
+ref var mc = ref world.GetRef<MeshComponent>(entity);
+mc.RenderOffset = new Vec3(0f, -0.7f, 0f);
 ```
 
 | Field               | Description                                                                       |
 | ------------------- | --------------------------------------------------------------------------------- |
 | `_MeshId`           | Returned by `NativeBridge.LoadMesh()`, identifies the geometry data on the GPU    |
 | `_RendererEntityId` | Returned by `NativeBridge.CreateEntity()`, identifies a draw slot in the renderer |
+| `RenderOffset`      | Visual offset (`Vec3`) applied to the transform matrix during render sync (default `0, 0, 0`). Useful for aligning skinned mesh origins with physics colliders |
 
 You can create multiple entities sharing the same mesh (instancing the same geometry).
 
@@ -286,6 +287,30 @@ world.AddComponent(entity, new Collider {
 | `PlaneHalfExtent`           | Plane size (default `100`)                                                                                       |
 | `DebugColor`                | Wireframe color for debug overlay (default `Color.Green`). Accepts `Color` presets, float values, or hex strings |
 
+### Animator
+
+Drives skeletal animation playback on an entity with a skinned mesh. See [Animation](../features/animation.md) for full details.
+
+```csharp
+world.AddComponent(entity, new Animator {
+    ClipName = "Idle_Loop",
+    IdleClip = "Idle_Loop",
+    MoveClip = "Jog_Fwd_Loop",
+    Speed = 1f,
+    Loop = true,
+    Playing = true
+});
+```
+
+| Field        | Type     | Default | Description                                          |
+| ------------ | -------- | ------- | ---------------------------------------------------- |
+| `ClipName`   | `string` | `""`    | Initial animation clip name (set before first frame) |
+| `IdleClip`   | `string` | `""`    | Clip to play when entity is stationary               |
+| `MoveClip`   | `string` | `""`    | Clip to play when entity is moving                   |
+| `Speed`      | `float`  | `1`     | Playback speed multiplier                            |
+| `Loop`       | `bool`   | `true`  | Whether the animation loops                          |
+| `Playing`    | `bool`   | `true`  | Whether playback is active                           |
+
 ## Internal Fields (Underscore Convention)
 
 Fields prefixed with `_` are engine-managed and should not be set directly by game code:
@@ -296,6 +321,7 @@ Fields prefixed with `_` are engine-managed and should not be set directly by ga
 | `MeshComponent` | `_MeshId`, `_RendererEntityId`                                                               |
 | `Light`         | `_LightIndex`                                                                                |
 | `Camera`        | `_LastMouseX`, `_LastMouseY`, `_MouseInitialized`, `_WasEscPressed`, `_WasModeTogglePressed` |
+| `Animator`      | `_AnimHandle`, `_CurrentClipName`                                                            |
 
 ## Writing Custom Components
 

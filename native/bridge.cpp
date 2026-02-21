@@ -191,4 +191,58 @@ void renderer_clear_debug_entities() {
   BRIDGE_GUARD_VOID(g_renderer.clearDebugEntities())
 }
 
+// --- Skeletal Animation API ---
+
+int renderer_load_skinned_mesh(const char *path) {
+  BRIDGE_GUARD(-1, g_renderer.loadSkinnedMesh(path))
+}
+
+int renderer_create_animator(int entity_id) {
+  BRIDGE_GUARD(-1, g_renderer.createAnimator(entity_id))
+}
+
+void renderer_destroy_animator(int handle) {
+  BRIDGE_GUARD_VOID(g_renderer.destroyAnimator(handle))
+}
+
+void renderer_set_animation(int handle, const char *name) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimation(handle, name))
+}
+
+void renderer_update_animator(int handle, float delta_time) {
+  BRIDGE_GUARD_VOID(g_renderer.updateAnimator(handle, delta_time))
+}
+
+int renderer_get_animation_count(int mesh_id) {
+  BRIDGE_GUARD(0, g_renderer.getAnimationCount(mesh_id))
+}
+
+const char *renderer_get_animation_name(int mesh_id, int index) {
+  BRIDGE_GUARD("", g_renderer.getAnimationName(mesh_id, index))
+}
+
+float renderer_get_animation_duration(int handle) {
+  BRIDGE_GUARD(0.0f, g_renderer.getAnimationDuration(handle))
+}
+
+float renderer_get_animation_time(int handle) {
+  BRIDGE_GUARD(0.0f, g_renderer.getAnimationTime(handle))
+}
+
+void renderer_set_animation_time(int handle, float time) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationTime(handle, time))
+}
+
+void renderer_set_animation_speed(int handle, float speed) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationSpeed(handle, speed))
+}
+
+void renderer_set_animation_looping(int handle, int loop) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationLooping(handle, loop != 0))
+}
+
+void renderer_set_animation_playing(int handle, int playing) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationPlaying(handle, playing != 0))
+}
+
 } // extern "C"

@@ -16,6 +16,7 @@ add_library(renderer SHARED
     scene/mesh.cpp
     scene/entity.cpp
     scene/material.cpp
+    scene/animation.cpp
     ui/ui.cpp
     bridge.cpp
 )

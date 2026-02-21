@@ -86,6 +86,21 @@ namespace ECS
         [DllImport(LIB)] public static extern void renderer_remove_debug_entity(int entityId);
         [DllImport(LIB)] public static extern void renderer_clear_debug_entities();
 
+        // Skeletal Animation API
+        [DllImport(LIB)] public static extern int renderer_load_skinned_mesh(string path);
+        [DllImport(LIB)] public static extern int renderer_create_animator(int entityId);
+        [DllImport(LIB)] public static extern void renderer_destroy_animator(int handle);
+        [DllImport(LIB)] public static extern void renderer_set_animation(int handle, string name);
+        [DllImport(LIB)] public static extern void renderer_update_animator(int handle, float deltaTime);
+        [DllImport(LIB)] public static extern int renderer_get_animation_count(int meshId);
+        [DllImport(LIB)] public static extern IntPtr renderer_get_animation_name(int meshId, int index);
+        [DllImport(LIB)] public static extern float renderer_get_animation_duration(int handle);
+        [DllImport(LIB)] public static extern float renderer_get_animation_time(int handle);
+        [DllImport(LIB)] public static extern void renderer_set_animation_time(int handle, float time);
+        [DllImport(LIB)] public static extern void renderer_set_animation_speed(int handle, float speed);
+        [DllImport(LIB)] public static extern void renderer_set_animation_looping(int handle, int loop);
+        [DllImport(LIB)] public static extern void renderer_set_animation_playing(int handle, int playing);
+
         // Lighting API
         [DllImport(LIB)]
         public static extern void renderer_set_light(
@@ -314,6 +329,82 @@ namespace ECS
         public static void ClearDebugEntities()
         {
             renderer_clear_debug_entities();
+        }
+
+        // Skeletal Animation — convenience wrappers
+        public static int LoadSkinnedMesh(string path)
+        {
+            return renderer_load_skinned_mesh(path);
+        }
+
+        public static int CreateAnimator(int entityId)
+        {
+            return renderer_create_animator(entityId);
+        }
+
+        public static void DestroyAnimator(int handle)
+        {
+            renderer_destroy_animator(handle);
+        }
+
+        public static void SetAnimation(int handle, string name)
+        {
+            renderer_set_animation(handle, name);
+        }
+
+        public static void UpdateAnimator(int handle, float deltaTime)
+        {
+            renderer_update_animator(handle, deltaTime);
+        }
+
+        public static int GetAnimationCount(int meshId)
+        {
+            return renderer_get_animation_count(meshId);
+        }
+
+        public static string GetAnimationName(int meshId, int index)
+        {
+            IntPtr ptr = renderer_get_animation_name(meshId, index);
+            return Marshal.PtrToStringAnsi(ptr) ?? "";
+        }
+
+        public static string[] GetAnimationNames(int meshId)
+        {
+            int count = GetAnimationCount(meshId);
+            string[] names = new string[count];
+            for (int i = 0; i < count; i++)
+                names[i] = GetAnimationName(meshId, i);
+            return names;
+        }
+
+        public static float GetAnimationDuration(int handle)
+        {
+            return renderer_get_animation_duration(handle);
+        }
+
+        public static float GetAnimationTime(int handle)
+        {
+            return renderer_get_animation_time(handle);
+        }
+
+        public static void SetAnimationTime(int handle, float time)
+        {
+            renderer_set_animation_time(handle, time);
+        }
+
+        public static void SetAnimationSpeed(int handle, float speed)
+        {
+            renderer_set_animation_speed(handle, speed);
+        }
+
+        public static void SetAnimationLooping(int handle, bool loop)
+        {
+            renderer_set_animation_looping(handle, loop ? 1 : 0);
+        }
+
+        public static void SetAnimationPlaying(int handle, bool playing)
+        {
+            renderer_set_animation_playing(handle, playing ? 1 : 0);
         }
     }
 }

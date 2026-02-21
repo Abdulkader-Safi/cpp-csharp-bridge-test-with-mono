@@ -40,6 +40,17 @@ namespace ECS
             // Clean up physics body if this entity has one
             PhysicsWorld.Instance.RemoveBody(entityId);
 
+            // Clean up animator if this entity has one
+            if (archWorld_.Has<Animator>(entity))
+            {
+                ref var anim = ref archWorld_.Get<Animator>(entity);
+                if (anim._AnimHandle >= 0)
+                {
+                    NativeBridge.DestroyAnimator(anim._AnimHandle);
+                    anim._AnimHandle = -1;
+                }
+            }
+
             // Clean up native renderer entity if this entity has a mesh
             if (archWorld_.Has<MeshComponent>(entity))
             {
@@ -197,10 +208,16 @@ namespace ECS
             // Remove all physics bodies before despawning entities
             PhysicsWorld.Instance.RemoveAllBodies();
 
-            // Clean up native renderer entities
+            // Clean up native renderer entities and animators
             foreach (var kvp in idToEntity_)
             {
                 if (!archWorld_.IsAlive(kvp.Value)) continue;
+                if (archWorld_.Has<Animator>(kvp.Value))
+                {
+                    ref var anim = ref archWorld_.Get<Animator>(kvp.Value);
+                    if (anim._AnimHandle >= 0)
+                        NativeBridge.DestroyAnimator(anim._AnimHandle);
+                }
                 if (archWorld_.Has<MeshComponent>(kvp.Value))
                 {
                     ref var mc = ref archWorld_.Get<MeshComponent>(kvp.Value);
