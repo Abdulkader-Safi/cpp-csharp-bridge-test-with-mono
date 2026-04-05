@@ -2,16 +2,10 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "vulkan_check.h"
+
 #include <cstring>
 #include <iostream>
-#include <stdexcept>
-
-static void checkVk(VkResult result, const char *msg) {
-  if (result != VK_SUCCESS) {
-    throw std::runtime_error(std::string(msg) + " (VkResult " +
-                             std::to_string(result) + ")");
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Static callbacks
@@ -262,6 +256,23 @@ void VulkanRenderer::renderFrame() {
 }
 
 // ---------------------------------------------------------------------------
+// Bone offset lookup helper
+// ---------------------------------------------------------------------------
+
+void VulkanRenderer::lookupBoneInfo(int entityIndex, int animatorIndex,
+                                     int &boneCount, int &boneOffset) const {
+  boneCount = 0;
+  boneOffset = 0;
+  auto bit = entityBoneOffset_.find(entityIndex);
+  if (bit != entityBoneOffset_.end() && animatorIndex >= 0) {
+    const auto &animator = animators_[animatorIndex];
+    boneCount =
+        static_cast<int>(skeletons_[animator.skeletonIndex].joints.size());
+    boneOffset = bit->second;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Command buffer recording
 // ---------------------------------------------------------------------------
 
@@ -332,15 +343,8 @@ void VulkanRenderer::recordCommandBuffer(VkCommandBuffer commandBuffer,
 
       PushConstantData pc{};
       pc.model = ent.transform;
-      pc.boneCount = 0;
-      pc.boneOffset = 0;
-      auto bit = entityBoneOffset_.find(static_cast<int>(i));
-      if (bit != entityBoneOffset_.end() && ent.animatorIndex >= 0) {
-        const auto &animator = animators_[ent.animatorIndex];
-        pc.boneCount = static_cast<int>(
-            skeletons_[animator.skeletonIndex].joints.size());
-        pc.boneOffset = bit->second;
-      }
+      lookupBoneInfo(static_cast<int>(i), ent.animatorIndex, pc.boneCount,
+                     pc.boneOffset);
       vkCmdPushConstants(commandBuffer, pipelineLayout_,
                          VK_SHADER_STAGE_VERTEX_BIT, 0,
                          sizeof(PushConstantData), &pc);
@@ -762,15 +766,8 @@ void VulkanRenderer::recordShadowPass(VkCommandBuffer cmd) {
       ShadowPushConstants pc{};
       pc.lightViewProj = shadowData_.lightSpaceMatrices[s];
       pc.model = ent.transform;
-      pc.boneCount = 0;
-      pc.boneOffset = 0;
-      auto bit = entityBoneOffset_.find(static_cast<int>(i));
-      if (bit != entityBoneOffset_.end() && ent.animatorIndex >= 0) {
-        const auto &animator = animators_[ent.animatorIndex];
-        pc.boneCount = static_cast<int>(
-            skeletons_[animator.skeletonIndex].joints.size());
-        pc.boneOffset = bit->second;
-      }
+      lookupBoneInfo(static_cast<int>(i), ent.animatorIndex, pc.boneCount,
+                     pc.boneOffset);
       vkCmdPushConstants(cmd, shadowPipelineLayout_, VK_SHADER_STAGE_VERTEX_BIT,
                          0, sizeof(ShadowPushConstants), &pc);
 
@@ -880,15 +877,8 @@ void VulkanRenderer::recordPointShadowPass(VkCommandBuffer cmd) {
         pc.lightViewProj = lightViewProj;
         pc.model = ent.transform;
         pc.lightPosAndFar = glm::vec4(lightPos, farPlane);
-        pc.boneCount = 0;
-        pc.boneOffset = 0;
-        auto bit = entityBoneOffset_.find(static_cast<int>(e));
-        if (bit != entityBoneOffset_.end() && ent.animatorIndex >= 0) {
-          const auto &animator = animators_[ent.animatorIndex];
-          pc.boneCount = static_cast<int>(
-              skeletons_[animator.skeletonIndex].joints.size());
-          pc.boneOffset = bit->second;
-        }
+        lookupBoneInfo(static_cast<int>(e), ent.animatorIndex, pc.boneCount,
+                       pc.boneOffset);
         vkCmdPushConstants(cmd, pointShadowPipelineLayout_,
                            VK_SHADER_STAGE_VERTEX_BIT |
                                VK_SHADER_STAGE_FRAGMENT_BIT,

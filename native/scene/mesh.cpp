@@ -12,6 +12,56 @@
 #include <unordered_map>
 
 // ---------------------------------------------------------------------------
+// Shared helper: load base_color_texture from glTF materials
+// ---------------------------------------------------------------------------
+
+int VulkanRenderer::loadMaterialTextureFromGltf(cgltf_data *data,
+                                                 const char *path) {
+  for (cgltf_size mi = 0; mi < data->meshes_count; mi++) {
+    cgltf_mesh &mesh = data->meshes[mi];
+    for (cgltf_size pi = 0; pi < mesh.primitives_count; pi++) {
+      cgltf_primitive &prim = mesh.primitives[pi];
+      if (!prim.material || !prim.material->has_pbr_metallic_roughness)
+        continue;
+
+      cgltf_texture_view &texView =
+          prim.material->pbr_metallic_roughness.base_color_texture;
+      if (!texView.texture || !texView.texture->image)
+        continue;
+
+      cgltf_image *image = texView.texture->image;
+
+      if (image->buffer_view && image->buffer_view->buffer) {
+        const uint8_t *texData = reinterpret_cast<const uint8_t *>(
+                                     image->buffer_view->buffer->data) +
+                                 image->buffer_view->offset;
+        size_t texSize = image->buffer_view->size;
+        return loadTextureFromMemory(texData, texSize);
+      } else if (image->uri) {
+        std::string gltfPath(path);
+        std::string dir = gltfPath.substr(0, gltfPath.find_last_of("/\\") + 1);
+        std::string texPath = dir + image->uri;
+
+        std::ifstream texFile(texPath, std::ios::ate | std::ios::binary);
+        if (texFile.is_open()) {
+          size_t fileSize = static_cast<size_t>(texFile.tellg());
+          texFile.seekg(0);
+          std::vector<uint8_t> texFileData(fileSize);
+          texFile.read(reinterpret_cast<char *>(texFileData.data()),
+                       static_cast<std::streamsize>(fileSize));
+          texFile.close();
+          return loadTextureFromMemory(texFileData.data(), texFileData.size());
+        } else {
+          std::cerr << "Warning: Could not open texture file: " << texPath
+                    << std::endl;
+        }
+      }
+    }
+  }
+  return defaultMaterialId_;
+}
+
+// ---------------------------------------------------------------------------
 // Mesh loading (glTF)
 // ---------------------------------------------------------------------------
 
@@ -96,55 +146,7 @@ int VulkanRenderer::loadMesh(const char *path) {
     }
   }
 
-  // Load base_color_texture from the first material that has one
-  int meshMaterialId = defaultMaterialId_;
-  for (cgltf_size mi = 0;
-       mi < data->meshes_count && meshMaterialId == defaultMaterialId_; mi++) {
-    cgltf_mesh &mesh = data->meshes[mi];
-    for (cgltf_size pi = 0;
-         pi < mesh.primitives_count && meshMaterialId == defaultMaterialId_;
-         pi++) {
-      cgltf_primitive &prim = mesh.primitives[pi];
-      if (!prim.material || !prim.material->has_pbr_metallic_roughness)
-        continue;
-
-      cgltf_texture_view &texView =
-          prim.material->pbr_metallic_roughness.base_color_texture;
-      if (!texView.texture || !texView.texture->image)
-        continue;
-
-      cgltf_image *image = texView.texture->image;
-
-      if (image->buffer_view && image->buffer_view->buffer) {
-        // Embedded texture data (GLB)
-        const uint8_t *texData = reinterpret_cast<const uint8_t *>(
-                                     image->buffer_view->buffer->data) +
-                                 image->buffer_view->offset;
-        size_t texSize = image->buffer_view->size;
-        meshMaterialId = loadTextureFromMemory(texData, texSize);
-      } else if (image->uri) {
-        // External file URI relative to glTF path
-        std::string gltfPath(path);
-        std::string dir = gltfPath.substr(0, gltfPath.find_last_of("/\\") + 1);
-        std::string texPath = dir + image->uri;
-
-        std::ifstream texFile(texPath, std::ios::ate | std::ios::binary);
-        if (texFile.is_open()) {
-          size_t fileSize = static_cast<size_t>(texFile.tellg());
-          texFile.seekg(0);
-          std::vector<uint8_t> texFileData(fileSize);
-          texFile.read(reinterpret_cast<char *>(texFileData.data()),
-                       static_cast<std::streamsize>(fileSize));
-          texFile.close();
-          meshMaterialId =
-              loadTextureFromMemory(texFileData.data(), texFileData.size());
-        } else {
-          std::cerr << "Warning: Could not open texture file: " << texPath
-                    << std::endl;
-        }
-      }
-    }
-  }
+  int meshMaterialId = loadMaterialTextureFromGltf(data, path);
 
   cgltf_free(data);
 
@@ -484,50 +486,7 @@ int VulkanRenderer::loadSkinnedMesh(const char *path) {
     }
   }
 
-  // Load base_color_texture (same as loadMesh)
-  int meshMaterialId = defaultMaterialId_;
-  for (cgltf_size mi = 0;
-       mi < data->meshes_count && meshMaterialId == defaultMaterialId_; mi++) {
-    cgltf_mesh &mesh = data->meshes[mi];
-    for (cgltf_size pi = 0;
-         pi < mesh.primitives_count && meshMaterialId == defaultMaterialId_;
-         pi++) {
-      cgltf_primitive &prim = mesh.primitives[pi];
-      if (!prim.material || !prim.material->has_pbr_metallic_roughness)
-        continue;
-
-      cgltf_texture_view &texView =
-          prim.material->pbr_metallic_roughness.base_color_texture;
-      if (!texView.texture || !texView.texture->image)
-        continue;
-
-      cgltf_image *image = texView.texture->image;
-
-      if (image->buffer_view && image->buffer_view->buffer) {
-        const uint8_t *texData = reinterpret_cast<const uint8_t *>(
-                                     image->buffer_view->buffer->data) +
-                                 image->buffer_view->offset;
-        size_t texSize = image->buffer_view->size;
-        meshMaterialId = loadTextureFromMemory(texData, texSize);
-      } else if (image->uri) {
-        std::string gltfPath(path);
-        std::string dir = gltfPath.substr(0, gltfPath.find_last_of("/\\") + 1);
-        std::string texPath = dir + image->uri;
-
-        std::ifstream texFile(texPath, std::ios::ate | std::ios::binary);
-        if (texFile.is_open()) {
-          size_t fileSize = static_cast<size_t>(texFile.tellg());
-          texFile.seekg(0);
-          std::vector<uint8_t> texFileData(fileSize);
-          texFile.read(reinterpret_cast<char *>(texFileData.data()),
-                       static_cast<std::streamsize>(fileSize));
-          texFile.close();
-          meshMaterialId =
-              loadTextureFromMemory(texFileData.data(), texFileData.size());
-        }
-      }
-    }
-  }
+  int meshMaterialId = loadMaterialTextureFromGltf(data, path);
 
   cgltf_free(data);
 

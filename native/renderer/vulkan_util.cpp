@@ -1,15 +1,9 @@
 #include "renderer.h"
 
+#include "vulkan_check.h"
+
 #include <cstring>
 #include <fstream>
-#include <stdexcept>
-
-static void checkVk(VkResult result, const char *msg) {
-  if (result != VK_SUCCESS) {
-    throw std::runtime_error(std::string(msg) + " (VkResult " +
-                             std::to_string(result) + ")");
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Static member: readFile

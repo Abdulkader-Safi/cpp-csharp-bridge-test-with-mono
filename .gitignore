@@ -18,3 +18,4 @@ game_logic/obj/
 native/joltc/out/
 __cmake_systeminformation/
 **/CMakeFiles/CMakeScratch/
+.dmux/

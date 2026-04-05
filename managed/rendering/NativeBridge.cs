@@ -7,6 +7,9 @@ namespace ECS
     {
         const string LIB = "renderer";
 
+        // Engine constants (must match C++ MAX_LIGHTS in renderer.h)
+        public const int MAX_LIGHTS = 8;
+
         // GLFW key codes
         public const int KEY_RIGHT = 262;
         public const int KEY_LEFT = 263;

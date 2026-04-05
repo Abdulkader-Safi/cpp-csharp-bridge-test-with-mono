@@ -25,13 +25,17 @@ extern "C" {
 
 // --- Core lifecycle ---
 
-RENDERER_API bool renderer_init(int width, int height, const char *title){
-    BRIDGE_GUARD(false, g_renderer.init(width, height, title))}
+RENDERER_API bool renderer_init(int width, int height, const char *title) {
+  BRIDGE_GUARD(false, g_renderer.init(width, height, title))
+}
 
-RENDERER_API void renderer_cleanup(){BRIDGE_GUARD_VOID(g_renderer.cleanup())}
+RENDERER_API void renderer_cleanup() {
+  BRIDGE_GUARD_VOID(g_renderer.cleanup())
+}
 
-RENDERER_API bool renderer_load_model(const char *path){
-    BRIDGE_GUARD(false, g_renderer.loadModel(path))}
+RENDERER_API bool renderer_load_model(const char *path) {
+  BRIDGE_GUARD(false, g_renderer.loadModel(path))
+}
 
 RENDERER_API bool renderer_should_close() {
   return g_renderer.shouldClose();
@@ -47,23 +51,28 @@ RENDERER_API void renderer_set_rotation(float rx, float ry, float rz) {
   g_renderer.setRotation(rx, ry, rz);
 }
 
-RENDERER_API void renderer_render_frame(){
-    BRIDGE_GUARD_VOID(g_renderer.renderFrame())}
+RENDERER_API void renderer_render_frame() {
+  BRIDGE_GUARD_VOID(g_renderer.renderFrame())
+}
 
 // --- Multi-entity API ---
 
-RENDERER_API int renderer_load_mesh(const char *path){
-    BRIDGE_GUARD(-1, g_renderer.loadMesh(path))}
+RENDERER_API int renderer_load_mesh(const char *path) {
+  BRIDGE_GUARD(-1, g_renderer.loadMesh(path))
+}
 
-RENDERER_API int renderer_create_entity(int mesh_id){
-    BRIDGE_GUARD(-1, g_renderer.createEntity(mesh_id))}
+RENDERER_API int renderer_create_entity(int mesh_id) {
+  BRIDGE_GUARD(-1, g_renderer.createEntity(mesh_id))
+}
 
-RENDERER_API
-    void renderer_set_entity_transform(int entity_id, const float *mat4x4){
-        BRIDGE_GUARD_VOID(g_renderer.setEntityTransform(entity_id, mat4x4))}
+RENDERER_API void renderer_set_entity_transform(int entity_id,
+                                                 const float *mat4x4) {
+  BRIDGE_GUARD_VOID(g_renderer.setEntityTransform(entity_id, mat4x4))
+}
 
-RENDERER_API void renderer_remove_entity(int entity_id){
-    BRIDGE_GUARD_VOID(g_renderer.removeEntity(entity_id))}
+RENDERER_API void renderer_remove_entity(int entity_id) {
+  BRIDGE_GUARD_VOID(g_renderer.removeEntity(entity_id))
+}
 
 RENDERER_API
     void renderer_set_camera(float eyeX, float eyeY, float eyeZ, float targetX,
@@ -116,30 +125,35 @@ RENDERER_API float renderer_get_total_time() {
 // --- Procedural Primitives API ---
 
 RENDERER_API int renderer_create_box_mesh(float w, float h, float l, float r,
-                                          float g, float b){
-    BRIDGE_GUARD(-1, g_renderer.createBoxMesh(w, h, l, r, g, b))}
+                                          float g, float b) {
+  BRIDGE_GUARD(-1, g_renderer.createBoxMesh(w, h, l, r, g, b))
+}
 
 RENDERER_API int renderer_create_sphere_mesh(float radius, int segments,
                                              int rings, float r, float g,
-                                             float b){
-    BRIDGE_GUARD(-1,
-                 g_renderer.createSphereMesh(radius, segments, rings, r, g, b))}
+                                             float b) {
+  BRIDGE_GUARD(-1,
+               g_renderer.createSphereMesh(radius, segments, rings, r, g, b))
+}
 
-RENDERER_API
-    int renderer_create_plane_mesh(float w, float h, float r, float g, float b){
-        BRIDGE_GUARD(-1, g_renderer.createPlaneMesh(w, h, r, g, b))}
+RENDERER_API int renderer_create_plane_mesh(float w, float h, float r, float g,
+                                            float b) {
+  BRIDGE_GUARD(-1, g_renderer.createPlaneMesh(w, h, r, g, b))
+}
 
-RENDERER_API
-    int renderer_create_cylinder_mesh(float radius, float height, int segments,
-                                      float r, float g, float b){
-        BRIDGE_GUARD(-1, g_renderer.createCylinderMesh(radius, height, segments,
-                                                       r, g, b))}
+RENDERER_API int renderer_create_cylinder_mesh(float radius, float height,
+                                               int segments, float r, float g,
+                                               float b) {
+  BRIDGE_GUARD(-1,
+               g_renderer.createCylinderMesh(radius, height, segments, r, g, b))
+}
 
-RENDERER_API
-    int renderer_create_capsule_mesh(float radius, float height, int segments,
-                                     int rings, float r, float g, float b){
-        BRIDGE_GUARD(-1, g_renderer.createCapsuleMesh(radius, height, segments,
-                                                      rings, r, g, b))}
+RENDERER_API int renderer_create_capsule_mesh(float radius, float height,
+                                              int segments, int rings, float r,
+                                              float g, float b) {
+  BRIDGE_GUARD(-1, g_renderer.createCapsuleMesh(radius, height, segments, rings,
+                                                r, g, b))
+}
 
 // --- Lighting API ---
 
@@ -161,8 +175,9 @@ RENDERER_API void renderer_set_ambient(float intensity) {
   g_renderer.setAmbientIntensity(intensity);
 }
 
-RENDERER_API void renderer_set_shadow_map_size(int size){
-    BRIDGE_GUARD_VOID(g_renderer.setShadowMapSize(size))}
+RENDERER_API void renderer_set_shadow_map_size(int size) {
+  BRIDGE_GUARD_VOID(g_renderer.setShadowMapSize(size))
+}
 
 RENDERER_API void renderer_set_shadow_bias(float bias) {
   g_renderer.setShadowBias(bias);
@@ -188,56 +203,72 @@ RENDERER_API int renderer_get_entity_count() {
 
 // --- Debug Wireframe Entity API ---
 
-RENDERER_API int renderer_create_debug_entity(int mesh_id){
-    BRIDGE_GUARD(-1, g_renderer.createDebugEntity(mesh_id))}
+RENDERER_API int renderer_create_debug_entity(int mesh_id) {
+  BRIDGE_GUARD(-1, g_renderer.createDebugEntity(mesh_id))
+}
 
 RENDERER_API void renderer_set_debug_entity_transform(int entity_id,
-                                                      const float *mat4x4){
-    BRIDGE_GUARD_VOID(g_renderer.setDebugEntityTransform(entity_id, mat4x4))}
+                                                      const float *mat4x4) {
+  BRIDGE_GUARD_VOID(g_renderer.setDebugEntityTransform(entity_id, mat4x4))
+}
 
-RENDERER_API void renderer_remove_debug_entity(int entity_id){
-    BRIDGE_GUARD_VOID(g_renderer.removeDebugEntity(entity_id))}
+RENDERER_API void renderer_remove_debug_entity(int entity_id) {
+  BRIDGE_GUARD_VOID(g_renderer.removeDebugEntity(entity_id))
+}
 
-RENDERER_API void renderer_clear_debug_entities(){
-    BRIDGE_GUARD_VOID(g_renderer.clearDebugEntities())}
+RENDERER_API void renderer_clear_debug_entities() {
+  BRIDGE_GUARD_VOID(g_renderer.clearDebugEntities())
+}
 
 // --- Skeletal Animation API ---
 
-RENDERER_API int renderer_load_skinned_mesh(const char *path){
-    BRIDGE_GUARD(-1, g_renderer.loadSkinnedMesh(path))}
+RENDERER_API int renderer_load_skinned_mesh(const char *path) {
+  BRIDGE_GUARD(-1, g_renderer.loadSkinnedMesh(path))
+}
 
-RENDERER_API int renderer_create_animator(int entity_id){
-    BRIDGE_GUARD(-1, g_renderer.createAnimator(entity_id))}
+RENDERER_API int renderer_create_animator(int entity_id) {
+  BRIDGE_GUARD(-1, g_renderer.createAnimator(entity_id))
+}
 
-RENDERER_API void renderer_destroy_animator(int handle){
-    BRIDGE_GUARD_VOID(g_renderer.destroyAnimator(handle))}
+RENDERER_API void renderer_destroy_animator(int handle) {
+  BRIDGE_GUARD_VOID(g_renderer.destroyAnimator(handle))
+}
 
-RENDERER_API void renderer_set_animation(int handle, const char *name){
-    BRIDGE_GUARD_VOID(g_renderer.setAnimation(handle, name))}
+RENDERER_API void renderer_set_animation(int handle, const char *name) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimation(handle, name))
+}
 
-RENDERER_API void renderer_update_animator(int handle, float delta_time){
-    BRIDGE_GUARD_VOID(g_renderer.updateAnimator(handle, delta_time))}
+RENDERER_API void renderer_update_animator(int handle, float delta_time) {
+  BRIDGE_GUARD_VOID(g_renderer.updateAnimator(handle, delta_time))
+}
 
-RENDERER_API int renderer_get_animation_count(int mesh_id){
-    BRIDGE_GUARD(0, g_renderer.getAnimationCount(mesh_id))}
+RENDERER_API int renderer_get_animation_count(int mesh_id) {
+  BRIDGE_GUARD(0, g_renderer.getAnimationCount(mesh_id))
+}
 
-RENDERER_API const char *renderer_get_animation_name(int mesh_id, int index){
-    BRIDGE_GUARD("", g_renderer.getAnimationName(mesh_id, index))}
+RENDERER_API const char *renderer_get_animation_name(int mesh_id, int index) {
+  BRIDGE_GUARD("", g_renderer.getAnimationName(mesh_id, index))
+}
 
-RENDERER_API float renderer_get_animation_duration(int handle){
-    BRIDGE_GUARD(0.0f, g_renderer.getAnimationDuration(handle))}
+RENDERER_API float renderer_get_animation_duration(int handle) {
+  BRIDGE_GUARD(0.0f, g_renderer.getAnimationDuration(handle))
+}
 
-RENDERER_API float renderer_get_animation_time(int handle){
-    BRIDGE_GUARD(0.0f, g_renderer.getAnimationTime(handle))}
+RENDERER_API float renderer_get_animation_time(int handle) {
+  BRIDGE_GUARD(0.0f, g_renderer.getAnimationTime(handle))
+}
 
-RENDERER_API void renderer_set_animation_time(int handle, float time){
-    BRIDGE_GUARD_VOID(g_renderer.setAnimationTime(handle, time))}
+RENDERER_API void renderer_set_animation_time(int handle, float time) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationTime(handle, time))
+}
 
-RENDERER_API void renderer_set_animation_speed(int handle, float speed){
-    BRIDGE_GUARD_VOID(g_renderer.setAnimationSpeed(handle, speed))}
+RENDERER_API void renderer_set_animation_speed(int handle, float speed) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationSpeed(handle, speed))
+}
 
-RENDERER_API void renderer_set_animation_looping(int handle, int loop){
-    BRIDGE_GUARD_VOID(g_renderer.setAnimationLooping(handle, loop != 0))}
+RENDERER_API void renderer_set_animation_looping(int handle, int loop) {
+  BRIDGE_GUARD_VOID(g_renderer.setAnimationLooping(handle, loop != 0))
+}
 
 RENDERER_API void renderer_set_animation_playing(int handle, int playing) {
   BRIDGE_GUARD_VOID(g_renderer.setAnimationPlaying(handle, playing != 0))

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ECS
 {
-    public partial class Systems
+    public static partial class Systems
     {
         public static void AnimationSystem(World world)
         {

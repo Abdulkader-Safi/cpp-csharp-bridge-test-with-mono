@@ -10,9 +10,6 @@ namespace ECS
         public const float CameraPositionSharpness = 9f;
         public const float CameraTargetSharpness = 11f;
         public const float CameraSnapDistance = 0f;
-        public const bool CameraSmoothingTrace = false;
-        public const int CameraSmoothingTraceEveryNFrames = 60;
-
         public const int ShadowMapSize = 4096;
 
         public const int KEY_F3 = 292;

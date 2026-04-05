@@ -61,8 +61,9 @@ namespace ECS
         }
 
         // Debug collider visualization — tracks debug renderer entity IDs per ECS entity
-        private static Dictionary<int, int> debugColliderEntities_ = new Dictionary<int, int>();
-        private static Dictionary<DebugMeshKey, int> debugMeshCache_ = new Dictionary<DebugMeshKey, int>();
+        private static readonly Dictionary<int, int> debugColliderEntities_ = new Dictionary<int, int>();
+        private static readonly Dictionary<DebugMeshKey, int> debugMeshCache_ = new Dictionary<DebugMeshKey, int>();
+        private static readonly List<int> staleDebugKeys_ = new List<int>();
         private static bool wasDebugOn_ = false;
 
         public static void DebugColliderRenderSystem(World world)
@@ -82,13 +83,13 @@ namespace ECS
             List<int> entities = world.Query(typeof(Collider), typeof(Transform));
 
             // Remove debug entities for ECS entities that no longer exist
-            List<int> toRemove = new List<int>();
+            staleDebugKeys_.Clear();
             foreach (var kvp in debugColliderEntities_)
             {
                 if (!world.IsAlive(kvp.Key))
-                    toRemove.Add(kvp.Key);
+                    staleDebugKeys_.Add(kvp.Key);
             }
-            foreach (int id in toRemove)
+            foreach (int id in staleDebugKeys_)
             {
                 NativeBridge.RemoveDebugEntity(debugColliderEntities_[id]);
                 debugColliderEntities_.Remove(id);

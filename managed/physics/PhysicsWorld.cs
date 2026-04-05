@@ -29,7 +29,6 @@ namespace ECS
 
         readonly Dictionary<int, uint> entityToBody_ = new Dictionary<int, uint>();
         readonly Dictionary<int, IntPtr> entityToShape_ = new Dictionary<int, IntPtr>();
-        static readonly bool isRunningOnMono_ = Type.GetType("Mono.Runtime") != null;
 
         PhysicsWorld() { }
 
@@ -142,8 +141,7 @@ namespace ECS
                 uint createdBodyId = PhysicsBridge.JPH_BodyInterface_CreateAndAddBody(
                     bodyInterface_, bodySettings, (int)JPH_Activation.Activate);
                 if (createdBodyId == uint.MaxValue) return false;
-                if (!isRunningOnMono_ &&
-                    !PhysicsBridge.JPH_BodyInterface_IsAdded(bodyInterface_, createdBodyId))
+                if (!PhysicsBridge.JPH_BodyInterface_IsAdded(bodyInterface_, createdBodyId))
                     return false;
 
                 entityToBody_[entityId] = createdBodyId;
@@ -229,9 +227,9 @@ namespace ECS
         {
             JPH_RVec3 pos;
             PhysicsBridge.JPH_BodyInterface_GetPosition(bodyInterface_, bodyId, out pos);
-            x = (float)pos.x;
-            y = (float)pos.y;
-            z = (float)pos.z;
+            x = pos.x;
+            y = pos.y;
+            z = pos.z;
         }
 
         public void GetBodyRotation(uint bodyId, out JPH_Quat rotation)

@@ -26,6 +26,8 @@
 #include <unordered_map>
 #include <vector>
 
+struct cgltf_data;
+
 #define MAX_LIGHTS 8
 #define MAX_SHADOW_LIGHTS 4
 #define MAX_POINT_SHADOW_LIGHTS 2
@@ -578,6 +580,10 @@ private:
   void cleanupBoneSSBOs();
   void updateBoneSSBO(uint32_t currentFrame);
 
+  // Bone offset lookup helper
+  void lookupBoneInfo(int entityIndex, int animatorIndex, int &boneCount,
+                      int &boneOffset) const;
+
   // Animation helpers (implemented in scene/animation.cpp)
   void sampleAnimation(AnimatorState &state, const SkeletonData &skeleton);
   void computeBoneMatrices(AnimatorState &state, const SkeletonData &skeleton);
@@ -674,6 +680,7 @@ private:
   void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width,
                          uint32_t height);
   int loadTextureFromMemory(const uint8_t *data, size_t size);
+  int loadMaterialTextureFromGltf(cgltf_data *data, const char *path);
 
   static void framebufferResizeCallback(GLFWwindow *window, int w, int h);
   static void scrollCallback(GLFWwindow *window, double xoffset,

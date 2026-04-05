@@ -11,7 +11,7 @@ namespace ECS
             int slot = 0;
             foreach (int e in entities)
             {
-                if (slot >= 8) break;
+                if (slot >= NativeBridge.MAX_LIGHTS) break;
                 ref var light = ref world.GetRef<Light>(e);
                 ref var tr = ref world.GetRef<Transform>(e);
 
@@ -30,7 +30,7 @@ namespace ECS
             }
 
             // Clear unused slots
-            for (int i = slot; i < 8; i++)
+            for (int i = slot; i < NativeBridge.MAX_LIGHTS; i++)
                 NativeBridge.ClearLight(i);
         }
     }

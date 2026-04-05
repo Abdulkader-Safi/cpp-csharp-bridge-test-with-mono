@@ -40,27 +40,8 @@ namespace ECS
             // Clean up physics body if this entity has one
             PhysicsWorld.Instance.RemoveBody(entityId);
 
-            // Clean up animator if this entity has one
-            if (archWorld_.Has<Animator>(entity))
-            {
-                ref var anim = ref archWorld_.Get<Animator>(entity);
-                if (anim._AnimHandle >= 0)
-                {
-                    NativeBridge.DestroyAnimator(anim._AnimHandle);
-                    anim._AnimHandle = -1;
-                }
-            }
-
-            // Clean up native renderer entity if this entity has a mesh
-            if (archWorld_.Has<MeshComponent>(entity))
-            {
-                ref var mc = ref archWorld_.Get<MeshComponent>(entity);
-                if (mc._RendererEntityId >= 0)
-                {
-                    NativeBridge.RemoveEntity(mc._RendererEntityId);
-                    mc._RendererEntityId = -1;
-                }
-            }
+            // Clean up animator and renderer resources
+            CleanupEntityResources(entity);
 
             // Cascade-delete children
             var children = new List<int>();
@@ -123,15 +104,6 @@ namespace ECS
             return ref archWorld_.Get<T>(entity);
         }
 
-        /// <summary>
-        /// Tries to get a ref to a component. Returns true if entity has it.
-        /// </summary>
-        public bool TryGetRef<T>(int entityId, out bool exists)
-        {
-            exists = HasComponent<T>(entityId);
-            return exists;
-        }
-
         public bool HasComponent<T>(int entityId)
         {
             if (!idToEntity_.TryGetValue(entityId, out var entity)) return false;
@@ -157,6 +129,28 @@ namespace ECS
                 if (hasAll) result.Add(kvp.Key);
             }
             return result;
+        }
+
+        private void CleanupEntityResources(Entity entity)
+        {
+            if (archWorld_.Has<Animator>(entity))
+            {
+                ref var anim = ref archWorld_.Get<Animator>(entity);
+                if (anim._AnimHandle >= 0)
+                {
+                    NativeBridge.DestroyAnimator(anim._AnimHandle);
+                    anim._AnimHandle = -1;
+                }
+            }
+            if (archWorld_.Has<MeshComponent>(entity))
+            {
+                ref var mc = ref archWorld_.Get<MeshComponent>(entity);
+                if (mc._RendererEntityId >= 0)
+                {
+                    NativeBridge.RemoveEntity(mc._RendererEntityId);
+                    mc._RendererEntityId = -1;
+                }
+            }
         }
 
         private bool HasComponentByType(Entity entity, Type type)
@@ -212,18 +206,7 @@ namespace ECS
             foreach (var kvp in idToEntity_)
             {
                 if (!archWorld_.IsAlive(kvp.Value)) continue;
-                if (archWorld_.Has<Animator>(kvp.Value))
-                {
-                    ref var anim = ref archWorld_.Get<Animator>(kvp.Value);
-                    if (anim._AnimHandle >= 0)
-                        NativeBridge.DestroyAnimator(anim._AnimHandle);
-                }
-                if (archWorld_.Has<MeshComponent>(kvp.Value))
-                {
-                    ref var mc = ref archWorld_.Get<MeshComponent>(kvp.Value);
-                    if (mc._RendererEntityId >= 0)
-                        NativeBridge.RemoveEntity(mc._RendererEntityId);
-                }
+                CleanupEntityResources(kvp.Value);
             }
 
             // Destroy and recreate the Arch world
@@ -235,8 +218,8 @@ namespace ECS
             // Clear all debug wireframe entities on the native side
             NativeBridge.ClearDebugEntities();
 
-            // Clear all 8 light slots on the native side
-            for (int i = 0; i < 8; i++)
+            // Clear all light slots on the native side
+            for (int i = 0; i < NativeBridge.MAX_LIGHTS; i++)
                 NativeBridge.ClearLight(i);
         }
 
